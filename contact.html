@@ -31,7 +31,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/landing.min.css?v=3">
+    <link rel="stylesheet" href="/css/landing.min.css?v=4">
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-KY9029WBWZ"></script>
     <script>
@@ -172,6 +172,7 @@
                 <li><a href="/">Home</a></li>
                 <li><a href="/about.html">About</a></li>
                 <li><a href="/services.html">Services</a></li>
+                <li><a href="/closet-edit.html">Closet Edit</a></li>
                 <li><a href="/blog.html">Blog</a></li>
                 <li><a href="/clothing-matcher/">Clothing Matcher</a></li>
                 <li><a href="/contact.html" class="active" aria-current="page">Contact</a></li>
@@ -225,7 +226,7 @@
                                 <select id="booking-service" name="service"
                                     style="width: 100%; padding: 0.8rem; border: 2px solid #e8e8e8; border-radius: 10px; font-family: inherit;">
                                     <option value="consultation">Free 15-Min Consult</option>
-                                    <option value="closet-edit">The Closet Edit — 2 Hours</option>
+                                    <option value="closet-edit">The Closet Edit — 90 Minutes (virtual or in person)</option>
                                     <option value="wardrobe-overhaul">Complete Wardrobe Overhaul</option>
                                     <option value="one-event">One-Event Styling</option>
                                     <option value="color-analysis">Color Analysis</option>
@@ -517,6 +518,14 @@
                                 showStatus(result.message ||
                                     (isOther ? 'Thanks! Your message was received.' : 'Your appointment request was received.'), true);
 
+                                const guide = document.createElement('a');
+                                guide.className = 'freebie-inline';
+                                guide.href = 'https://adriacross.myflodesk.com/3stepstocuteandcomfyoutfits';
+                                guide.target = '_blank';
+                                guide.rel = 'noopener noreferrer';
+                                guide.textContent = 'While you wait: get Adria\'s free guide, 3 Steps to Cute & Comfy Outfits →';
+                                statusDiv.appendChild(guide);
+
                                 if (typeof gtag === 'function') {
                                     gtag('event', 'generate_lead', {
                                         'event_category': 'form',
@@ -643,6 +652,7 @@
                     <li><a href="/">Home</a></li>
                     <li><a href="/about.html">About Me</a></li>
                     <li><a href="/services.html">Services</a></li>
+                    <li><a href="/closet-edit.html">Closet Edit</a></li>
                     <li><a href="/blog.html">Style Blog</a></li>
                     <li><a href="/clothing-matcher/">Clothing Matcher</a></li>
                     <li><a href="/contact.html">Contact</a></li>

@@ -2741,3 +2741,281 @@ button.faq-question {
     flex-shrink: 0;
     object-fit: cover;
 }
+
+/* ==========================================
+   FREE GUIDE (Flodesk opt-in)
+   ========================================== */
+.freebie-section {
+    display: flex;
+    align-items: center;
+    gap: 2rem;
+    background: linear-gradient(135deg, var(--primary-color) 0%, var(--primary-dark) 100%);
+    color: #fff;
+    padding: 2.5rem;
+    margin: 3rem auto;
+    max-width: 960px;
+    border-radius: var(--radius-lg);
+}
+
+.freebie-section img {
+    flex: 0 0 auto;
+    width: 220px;
+    height: 220px;
+    object-fit: cover;
+    border-radius: var(--radius-lg);
+    background: #fff;
+}
+
+.freebie-copy {
+    flex: 1;
+    text-align: left;
+}
+
+.freebie-eyebrow {
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    margin: 0 0 0.5rem;
+    color: #fff;
+}
+
+.freebie-section h2 {
+    color: #fff;
+    font-size: 1.8rem;
+    margin: 0 0 0.75rem;
+}
+
+.freebie-section p {
+    color: #fff;
+    font-size: 1.05rem;
+    margin: 0 0 1.25rem;
+}
+
+.freebie-button {
+    display: inline-block;
+    padding: 0.9rem 2rem;
+    background: #fff;
+    color: #5c4519;
+    border-radius: 50px;
+    font-weight: 700;
+    text-decoration: none;
+    transition: var(--transition);
+}
+
+.freebie-button:hover,
+.freebie-button:focus-visible {
+    background: var(--surface-alt);
+    transform: translateY(-2px);
+}
+
+.freebie-button:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: 3px;
+}
+
+.freebie-section .freebie-note {
+    font-size: 0.85rem;
+    margin: 1rem 0 0;
+}
+
+.freebie-inline {
+    display: block;
+    margin-top: 0.75rem;
+    font-weight: 600;
+}
+
+@media (max-width: 700px) {
+    .freebie-section {
+        flex-direction: column;
+        text-align: center;
+        padding: 2rem 1.5rem;
+        margin: 2rem 1rem;
+    }
+
+    .freebie-copy {
+        text-align: center;
+    }
+
+    .freebie-section img {
+        width: 180px;
+        height: 180px;
+    }
+}
+
+/* ==========================================
+   CLOSET EDIT SALES PAGE
+   ========================================== */
+.ce-tagline {
+    text-align: center;
+    font-size: 1.15rem;
+    font-weight: 600;
+    color: var(--primary-dark);
+    margin: -0.5rem 0 2rem;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+.ce-lead {
+    font-size: 1.2rem;
+    line-height: 1.7;
+}
+
+.ce-pricing {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1.25rem;
+    margin: 2rem 0;
+}
+
+.ce-option {
+    background: #fff;
+    border: 2px solid var(--primary-color);
+    border-radius: var(--radius-lg);
+    padding: 1.75rem 1.5rem;
+    text-align: center;
+}
+
+.ce-option h3 {
+    margin: 0 0 0.25rem;
+}
+
+.ce-option .ce-price {
+    font-size: 2.2rem;
+    font-weight: 700;
+    color: var(--primary-dark);
+    margin: 0.25rem 0;
+}
+
+.ce-option .ce-detail {
+    color: #555;
+    margin: 0 0 1.25rem;
+}
+
+.ce-option .btn-cta {
+    display: inline-block;
+    width: 100%;
+    text-decoration: none;
+}
+
+.ce-list {
+    list-style: none;
+    padding: 0;
+    margin: 1rem 0;
+}
+
+.ce-list li {
+    padding: 0.4rem 0 0.4rem 2rem;
+    position: relative;
+}
+
+.ce-list li::before {
+    position: absolute;
+    left: 0;
+}
+
+.ce-list.ce-yes li::before {
+    content: "✔️";
+}
+
+.ce-list.ce-no li::before {
+    content: "❌";
+}
+
+.ce-list.ce-get li::before {
+    content: "✨";
+}
+
+.ce-quote {
+    background: var(--surface-alt);
+    border-left: 4px solid var(--primary-color);
+    border-radius: 12px;
+    padding: 1.25rem 1.5rem;
+    margin: 1rem 0;
+    font-size: 1.1rem;
+    font-style: italic;
+}
+
+.ce-quote footer {
+    font-style: normal;
+    font-weight: 700;
+    margin-top: 0.5rem;
+    color: var(--primary-dark);
+}
+
+.ce-faq details {
+    border-bottom: 1px solid #e8e4dd;
+    padding: 1rem 0;
+}
+
+.ce-faq summary {
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.ce-faq summary:focus-visible {
+    outline: 3px solid var(--primary-color);
+    outline-offset: 3px;
+}
+
+.ce-faq details p {
+    margin: 0.75rem 0 0;
+}
+
+.ce-signoff {
+    font-family: inherit;
+    font-style: italic;
+    font-size: 1.3rem;
+    color: var(--primary-dark);
+}
+
+/* ==========================================
+   NAV: keep labels on one line on laptop/tablet widths
+   ========================================== */
+.nav-menu li a,
+.nav-logo a .logo-text {
+    white-space: nowrap;
+}
+
+@media (min-width: 769px) and (max-width: 1200px) {
+    .nav-menu {
+        gap: 1.1rem;
+    }
+
+    .nav-menu li a {
+        font-size: 0.92rem;
+    }
+
+    .nav-logo a .logo-text {
+        font-size: 1.25rem;
+    }
+}
+
+@media (min-width: 769px) and (max-width: 980px) {
+    .nav-menu {
+        gap: 0.7rem;
+    }
+
+    .nav-menu li a {
+        font-size: 0.85rem;
+    }
+
+    /* The round logo mark stays; the wordmark returns on wider screens */
+    .nav-logo a .logo-text {
+        display: none;
+    }
+}
+
+.ce-option {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.ce-option p {
+    text-align: center;
+}
+
+.ce-option .btn-cta {
+    margin-top: auto;
+}

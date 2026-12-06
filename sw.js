@@ -1,8 +1,8 @@
-const CACHE_NAME = 'adria-cross-v5';
+const CACHE_NAME = 'adria-cross-v6';
 
 // Versioned static assets (CSS/JS are served with a 1-year immutable cache)
 const ASSETS_TO_CACHE = [
-    '/css/landing.min.css?v=3',
+    '/css/landing.min.css?v=4',
     '/js/main.min.js?v=3',
     '/js/auth.js?v=3',
     '/images/icon-152x152.png',

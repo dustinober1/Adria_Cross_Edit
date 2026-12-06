@@ -51,6 +51,8 @@ const allowedExternalDomains = [
   'instagram.com',
   'www.facebook.com',
   'x.com',
+  'adriacross.myflodesk.com',
+  'buy.stripe.com',
   'adriacrossedit.com',
   'calendar.google.com',
   'docs.google.com',

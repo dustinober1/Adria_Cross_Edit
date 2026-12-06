@@ -23,6 +23,8 @@ const { isAuthenticated, createRequireAdmin } = require('./middleware/auth');
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 const SITE_URL = 'https://www.adriacrossedit.com';
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'adria@adriacrossedit.com';
+// Email list signups happen on Adria's Flodesk page (free guide opt-in).
+const FLODESK_GUIDE_URL = 'https://adriacross.myflodesk.com/3stepstocuteandcomfyoutfits';
 const KNOWN_DEFAULT_ADMIN_PASSWORDS = ['adria2025', 'your_secure_admin_password'];
 
 // ============================================
@@ -30,7 +32,6 @@ const KNOWN_DEFAULT_ADMIN_PASSWORDS = ['adria2025', 'your_secure_admin_password'
 // ============================================
 const { Client, Environment } = require('square');
 
-let paymentsApi = null;
 let invoicesApi = null;
 let customersApi = null;
 let checkoutApi = null;
@@ -43,7 +44,6 @@ if (process.env.SQUARE_ACCESS_TOKEN) {
             ? Environment.Production
             : Environment.Sandbox
     });
-    paymentsApi = squareClient.paymentsApi;
     invoicesApi = squareClient.invoicesApi;
     customersApi = squareClient.customersApi;
     checkoutApi = squareClient.checkoutApi;
@@ -52,15 +52,6 @@ if (process.env.SQUARE_ACCESS_TOKEN) {
 } else {
     logger.warn('SQUARE_ACCESS_TOKEN not set. Payment features will be disabled.');
 }
-
-// Prices are set here on the server; the browser only sends a service id.
-const SERVICE_CATALOG = {
-    'closet-edit': { name: 'The Closet Edit - 2 Hours', price: 395 },
-    'wardrobe-overhaul': { name: 'Complete Wardrobe Overhaul', price: 1200 },
-    'one-event': { name: 'One-Event Styling', price: 250 },
-    'color-analysis': { name: 'Color Analysis', price: 200 },
-    'personal-shopping': { name: 'Personal Shopping Experience (3-hour minimum)', price: 450 }
-};
 
 const app = express();
 const port = process.env.PORT || 3000;
@@ -134,12 +125,6 @@ const lookupLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 20,
     message: { error: 'Too many requests. Please try again later.' }
-});
-
-const paymentLimiter = rateLimit({
-    windowMs: 60 * 60 * 1000,
-    max: 10,
-    message: { error: 'Too many payment requests. Please try again later.' }
 });
 
 const globalLimiter = rateLimit({
@@ -287,15 +272,15 @@ app.use(helmet({
     contentSecurityPolicy: {
         directives: {
             defaultSrc: ["'self'"],
-            scriptSrc: ["'self'", "'unsafe-inline'", "https://js.squareupsandbox.com", "https://js.squareup.com", "https://*.squarecdn.com", "https://*.googletagmanager.com", "https://cdn.jsdelivr.net"],
+            scriptSrc: ["'self'", "'unsafe-inline'", "https://*.googletagmanager.com", "https://cdn.jsdelivr.net"],
             scriptSrcAttr: ["'unsafe-inline'"], // Allow inline onclick handlers
-            styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://cdn.jsdelivr.net", "https://*.squarecdn.com"],
+            styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://cdn.jsdelivr.net"],
             imgSrc: ["'self'", "data:", "https://*.google-analytics.com", "https://*.googletagmanager.com", "https://*.cdninstagram.com", "https://*.fbcdn.net", "https://*.gstatic.com", "https://*.googleusercontent.com", "https://ui-avatars.com"],
-            connectSrc: ["'self'", "https://*.google-analytics.com", "https://*.analytics.google.com", "https://*.googletagmanager.com", "https://stats.g.doubleclick.net", "https://*.squareup.com", "https://*.squareupsandbox.com", "https://*.squarecdn.com"],
-            fontSrc: ["'self'", "https://fonts.gstatic.com", "https://*.squarecdn.com"],
+            connectSrc: ["'self'", "https://*.google-analytics.com", "https://*.analytics.google.com", "https://*.googletagmanager.com", "https://stats.g.doubleclick.net"],
+            fontSrc: ["'self'", "https://fonts.gstatic.com"],
             objectSrc: ["'none'"],
             mediaSrc: ["'self'"],
-            frameSrc: ["'self'", "https://www.instagram.com", "https://calendar.google.com", "https://*.squarecdn.com", "https://*.squareup.com", "https://*.squareupsandbox.com"],
+            frameSrc: ["'self'", "https://www.instagram.com", "https://calendar.google.com"],
         },
     },
 }));
@@ -405,86 +390,15 @@ app.get('/health', (req, res) => {
 });
 
 // ============================================
-// Newsletter
+// Newsletter: handled by Flodesk now
 // ============================================
-app.post('/api/newsletter', rateLimit({
-    windowMs: 15 * 60 * 1000,
-    max: 3,
-    message: { error: 'Too many subscription attempts. Please try again later.' }
-}), async (req, res) => {
-    const { error } = Joi.object({ email: Joi.string().email().max(254).required() }).validate(req.body);
-    if (error) {
-        return res.status(400).json({ error: 'Please enter a valid email address.' });
-    }
-
-    const email = req.body.email.trim().toLowerCase();
-
-    try {
-        const token = generateToken();
-
-        await pool.query(
-            'INSERT INTO newsletter_subscriptions (email, confirmation_token) VALUES ($1, $2) ON CONFLICT (email) DO UPDATE SET confirmation_token = $2, is_confirmed = FALSE',
-            [email, token]
-        );
-
-        const confirmUrl = `${baseUrl(req)}/confirm-newsletter?token=${token}&email=${encodeURIComponent(email)}`;
-        const emailHtml = `
-            <h3>Confirm Your Newsletter Subscription</h3>
-            <p>Hi there!</p>
-            <p>Thank you for subscribing to Adria Cross's style tips newsletter. Please confirm your email address by clicking the button below:</p>
-            <div style="text-align: center; margin: 2rem 0;">
-                <a href="${escapeHtml(confirmUrl)}" style="background: #8a6a2f; color: white; padding: 1rem 2rem; text-decoration: none; border-radius: 8px; font-weight: 600; display: inline-block;">Confirm Subscription</a>
-            </div>
-            <p>If you didn't request this subscription, you can safely ignore this email.</p>
-            <p>Best,<br>Adria Cross</p>
-        `;
-
-        const sent = await sendEmail(email, 'Please Confirm Your Newsletter Subscription', emailHtml);
-        if (!sent) {
-            return res.status(503).json({ error: "We couldn't send the confirmation email right now. Please try again later." });
-        }
-
-        res.status(201).json({ success: true, message: 'Please check your email to confirm your subscription.' });
-    } catch (err) {
-        logger.error('Newsletter subscription error:', err);
-        res.status(500).json({ error: 'Failed to subscribe. Please try again.' });
-    }
-});
-
-app.get('/confirm-newsletter', async (req, res) => {
-    const { token, email } = req.query;
-
-    if (typeof token !== 'string' || typeof email !== 'string') {
-        return res.status(400).send('Invalid confirmation link.');
-    }
-
-    try {
-        const result = await pool.query(
-            'UPDATE newsletter_subscriptions SET is_confirmed = TRUE, confirmed_at = CURRENT_TIMESTAMP WHERE email = $1 AND confirmation_token = $2 AND is_confirmed = FALSE RETURNING id',
-            [email, token]
-        );
-
-        if (result.rows.length === 0) {
-            return res.status(400).send('Invalid or expired confirmation link.');
-        }
-
-        const welcomeHtml = `
-            <h3>Welcome to the Adria Cross Newsletter!</h3>
-            <p>Hi there,</p>
-            <p>You're now subscribed! Get ready for wardrobe tips, seasonal trends, and special offers delivered straight to your inbox.</p>
-            <p>Can't wait to help you transform your wardrobe!</p>
-            <p>Best,<br>Adria Cross</p>
-        `;
-
-        sendEmail(email, 'Welcome to Adria Cross Newsletter!', welcomeHtml);
-        sendEmail(ADMIN_EMAIL, 'New Newsletter Subscriber!', `<h3>New Subscriber</h3><p><strong>Email:</strong> ${escapeHtml(email)}</p>`);
-
-        res.redirect('/index.html?newsletter=confirmed');
-    } catch (err) {
-        logger.error('Newsletter confirmation error:', err);
-        res.status(500).send('Confirmation failed. Please try again.');
-    }
-});
+// The site no longer keeps its own mailing list. Old confirmation links and any
+// stale form posts go to Adria's Flodesk signup page.
+app.get('/confirm-newsletter', (req, res) => res.redirect(302, FLODESK_GUIDE_URL));
+app.post('/api/newsletter', (req, res) => res.status(410).json({
+    error: 'Newsletter signup has moved.',
+    signupUrl: FLODESK_GUIDE_URL
+}));
 
 // ============================================
 // Appointments & Intake (public forms)
@@ -1694,7 +1608,7 @@ function renderBlogPost(post) {
     <meta property="og:image" content="${image}">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="/images/icon-152x152.png">
-    <link rel="stylesheet" href="/css/landing.min.css?v=3">
+    <link rel="stylesheet" href="/css/landing.min.css?v=4">
     <script type="application/ld+json">${jsonLd}</script>
     <style>
         .blog-post-header { text-align: center; margin-top: 8rem; margin-bottom: 3rem; padding: 0 1rem; }
@@ -1715,6 +1629,7 @@ function renderBlogPost(post) {
                 <li><a href="/index.html">Home</a></li>
                 <li><a href="/about.html">About</a></li>
                 <li><a href="/services.html">Services</a></li>
+                <li><a href="/closet-edit.html">Closet Edit</a></li>
                 <li><a href="/blog.html" class="active">Blog</a></li>
                 <li><a href="/contact.html">Contact</a></li>
             </ul>
@@ -1731,6 +1646,16 @@ function renderBlogPost(post) {
                 <a href="../blog.html" class="back-link">← Back to Blog</a>
             </div>
         </article>
+        <section class="freebie-section" aria-labelledby="freebie-title">
+            <img src="/images/free-guide-cute-comfy-outfits.jpg" alt="Adria Cross smiling in a denim jacket" width="220" height="220" loading="lazy">
+            <div class="freebie-copy">
+                <p class="freebie-eyebrow">Free guide</p>
+                <h2 id="freebie-title">3 Steps to Cute &amp; Comfy Outfits</h2>
+                <p>How to make sure what you put together looks cute, comfy and matches the vibe in your head.</p>
+                <a class="freebie-button" href="${FLODESK_GUIDE_URL}" target="_blank" rel="noopener noreferrer">Get the free guide</a>
+                <p class="freebie-note">Opens Adria's signup page in a new tab. You'll also get her style emails; unsubscribe anytime.</p>
+            </div>
+        </section>
     </main>
     <footer class="site-footer"><div class="footer-bottom"><p class="footer-copyright">© ${new Date().getFullYear()} Adria Cross. All rights reserved.</p></div></footer>
 </body>
@@ -1963,65 +1888,9 @@ app.get('/sitemap.xml', async (req, res, next) => {
     }
 });
 // ============================================
-// Square Payment & Invoice Endpoints
+// Square (admin invoices and payment links only)
 // ============================================
-
-app.get('/api/square/config', (req, res) => {
-    if (!process.env.SQUARE_APPLICATION_ID) {
-        return res.status(503).json({ error: 'Square not configured' });
-    }
-    res.json({
-        applicationId: process.env.SQUARE_APPLICATION_ID,
-        locationId: process.env.SQUARE_LOCATION_ID,
-        environment: process.env.SQUARE_ENVIRONMENT || 'sandbox'
-    });
-});
-
-const lookupService = (serviceId) => (Object.prototype.hasOwnProperty.call(SERVICE_CATALOG, serviceId) ? SERVICE_CATALOG[serviceId] : null);
-
-// Card payment for a catalog service (price decided by the server)
-app.post('/api/payments/create', paymentLimiter, async (req, res) => {
-    if (!paymentsApi) {
-        return res.status(503).json({ error: 'Payment processing not available' });
-    }
-
-    const { error, value } = Joi.object({
-        sourceId: Joi.string().max(500).required(),
-        serviceId: Joi.string().required(),
-        customerEmail: Joi.string().email().max(254).required()
-    }).validate(req.body, { stripUnknown: true });
-    if (error) return res.status(400).json({ error: error.details[0].message });
-
-    const service = lookupService(value.serviceId);
-    if (!service) return res.status(400).json({ error: 'Unknown service.' });
-
-    try {
-        const paymentResult = await paymentsApi.createPayment({
-            sourceId: value.sourceId,
-            idempotencyKey: crypto.randomUUID(),
-            amountMoney: { amount: BigInt(service.price * 100), currency: 'USD' },
-            locationId: process.env.SQUARE_LOCATION_ID,
-            note: service.name,
-            buyerEmailAddress: value.customerEmail
-        });
-        const payment = paymentResult.result.payment;
-
-        sendEmail(value.customerEmail, 'Payment Confirmation - Adria Cross', `
-            <h2>Payment Confirmation</h2>
-            <p>Thank you for your payment!</p>
-            <p><strong>Amount:</strong> $${service.price.toFixed(2)}</p>
-            <p><strong>Service:</strong> ${escapeHtml(service.name)}</p>
-            <p><strong>Transaction ID:</strong> ${escapeHtml(payment.id)}</p>
-            <p>We look forward to working with you!</p>
-            <p>Best,<br>Adria Cross</p>`);
-        sendEmail(ADMIN_EMAIL, `Payment received: ${service.name}`, `<p><strong>${escapeHtml(value.customerEmail)}</strong> paid $${service.price.toFixed(2)} for ${escapeHtml(service.name)}.</p>`);
-
-        res.json({ success: true, paymentId: payment.id, status: payment.status });
-    } catch (err) {
-        logger.error('Payment Error:', { message: err.message, errors: err.result?.errors });
-        res.status(502).json({ error: 'Payment failed. Your card was not charged. Please check your details and try again.' });
-    }
-});
+// Public bookings are paid through Adria's Stripe links on the site's pages.
 
 // Create and send an invoice (admin)
 app.post('/api/invoices/create', requireAdmin, async (req, res) => {
@@ -2118,46 +1987,6 @@ app.get('/api/invoices', requireAdmin, async (req, res) => {
     } catch (err) {
         logger.error('List Invoices Error:', { message: err.message, errors: err.result?.errors });
         res.status(502).json({ error: 'Failed to list invoices', details: err.result?.errors?.[0]?.detail || err.message });
-    }
-});
-
-// Square-hosted checkout for a catalog service. The browser is redirected to Square;
-// nothing is emailed to the address typed in, so this can't be used to send mail.
-app.post('/api/payments/checkout', paymentLimiter, async (req, res) => {
-    if (!checkoutApi || !process.env.SQUARE_LOCATION_ID) {
-        return res.status(503).json({ error: 'Online checkout is not available right now. Please email adria@adriacrossedit.com to book.' });
-    }
-
-    const { error, value } = Joi.object({
-        serviceId: Joi.string().required(),
-        customerEmail: Joi.string().email().max(254).required(),
-        customerName: Joi.string().max(100).allow('')
-    }).validate(req.body, { stripUnknown: true });
-    if (error) return res.status(400).json({ error: error.details[0].message });
-
-    const service = lookupService(value.serviceId);
-    if (!service) return res.status(400).json({ error: 'Unknown service.' });
-
-    try {
-        const paymentLinkResult = await checkoutApi.createPaymentLink({
-            idempotencyKey: crypto.randomUUID(),
-            description: service.name,
-            quickPay: {
-                name: service.name,
-                locationId: process.env.SQUARE_LOCATION_ID,
-                priceMoney: { amount: BigInt(service.price * 100), currency: 'USD' }
-            },
-            prePopulatedData: { buyerEmail: value.customerEmail },
-            checkoutOptions: { redirectUrl: `${baseUrl(req)}/services.html?payment=complete` }
-        });
-
-        const checkoutUrl = paymentLinkResult.result?.paymentLink?.url;
-        if (!checkoutUrl) throw new Error('Square API did not return a payment link URL');
-
-        res.json({ success: true, checkoutUrl });
-    } catch (err) {
-        logger.error('Payment Link Error:', { message: err.message, errors: err.result?.errors });
-        res.status(502).json({ error: 'Could not start checkout. Please try again or email adria@adriacrossedit.com.' });
     }
 });
 

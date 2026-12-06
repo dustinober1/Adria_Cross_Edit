@@ -31,7 +31,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/landing.min.css?v=3">
+    <link rel="stylesheet" href="/css/landing.min.css?v=4">
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-KY9029WBWZ"></script>
     <script>
@@ -53,7 +53,12 @@
         {
           "@type": "Service",
           "name": "The Closet Edit",
-          "description": "A 2-hour session where we curate 5–7 complete outfits using what you already own, identify what's missing, and provide recommendations for strategic purchases."
+          "description": "A 90-minute session, on Zoom or in person in Culpeper, VA, where Adria puts together 7 cute and comfy outfits from clothes you already own, plus a tailored shopping list.",
+          "url": "https://www.adriacrossedit.com/closet-edit.html",
+          "offers": [
+            {"@type": "Offer", "name": "Virtual", "price": "447", "priceCurrency": "USD"},
+            {"@type": "Offer", "name": "In person (Culpeper, VA)", "price": "608", "priceCurrency": "USD"}
+          ]
         },
         {
           "@type": "Service",
@@ -104,6 +109,7 @@
                 <li><a href="/">Home</a></li>
                 <li><a href="/about.html">About</a></li>
                 <li><a href="/services.html" class="active" aria-current="page">Services</a></li>
+                <li><a href="/closet-edit.html">Closet Edit</a></li>
                 <li><a href="/blog.html">Blog</a></li>
                 <li><a href="/clothing-matcher/">Clothing Matcher</a></li>
                 <li><a href="/contact.html">Contact</a></li>
@@ -145,19 +151,17 @@
             <div class="article-section">
                 <div class="service-card" id="closet-edit" style="margin-bottom: 1rem;">
                     <span class="price-badge popular">Most Popular</span>
-                    <h3>The Closet Edit — 2 Hours</h3>
-                    <p style="margin-bottom: 0.5rem;">Let's make your closet work for you. I'll curate 5–7 complete
-                        outfits using what you already own, identify what's missing, and provide recommendations for
-                        strategic purchases. You'll learn how to remix your current pieces and build confidence in your
-                        style choices.</p>
-                    <p><em>Includes a personalized digital resource book delivered two weeks after your session with
-                            styled outfits and shopping notes.</em></p>
-                    <p class="service-price">Starting at $395</p>
-                    <button type="button" class="btn-cta btn-secondary-cta"
-                        onclick="openPaymentModal('closet-edit')"
-                        style="margin-top: 1rem; width: 100%;">
-                        💳 Pay for This Service
-                    </button>
+                    <h3>The Closet Edit — 90 Minutes</h3>
+                    <p style="margin-bottom: 0.5rem;">Meet me inside your closet! In 90 minutes we'll put together 7 cute
+                        &amp; comfy outfits from the clothes you already own, styled for your body type and the vibe you
+                        want.</p>
+                    <p><em>Includes a tailored shopping list with links and a Design Your Own Outfit Cheatsheet.</em></p>
+                    <p class="service-price">$447 virtual (Zoom) · $608 in person (Culpeper, VA)</p>
+                    <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1rem;">
+                        <a href="https://buy.stripe.com/cNi5kDghn2Rf3HA46qco004" class="btn-cta btn-primary-cta" style="flex: 1 1 200px; text-align: center; text-decoration: none;">Book Virtual — $447</a>
+                        <a href="https://buy.stripe.com/9B64gz5CJezXgumdH0co003" class="btn-cta btn-primary-cta" style="flex: 1 1 200px; text-align: center; text-decoration: none;">Book In Person — $608</a>
+                    </div>
+                    <p style="margin-top: 0.75rem;"><a href="/closet-edit.html">See everything included in The Closet Edit →</a></p>
                 </div>
 
                 <div class="service-card" id="wardrobe-overhaul" style="margin-bottom: 1rem;">
@@ -168,11 +172,10 @@
                         wardrobe that makes dressing simple — and stylish.</p>
                     <p><em>Includes a digital style guide with curated outfit combinations.</em></p>
                     <p class="service-price">Starting at $1,200</p>
-                    <button type="button" class="btn-cta btn-secondary-cta"
-                        onclick="openPaymentModal('wardrobe-overhaul')"
-                        style="margin-top: 1rem; width: 100%;">
-                        💳 Pay for This Service
-                    </button>
+                    <a href="/contact.html#calendar-section" class="btn-cta btn-secondary-cta"
+                        style="margin-top: 1rem; width: 100%; display: inline-block; text-align: center; text-decoration: none;">
+                        📅 Book a Free Consult
+                    </a>
                 </div>
 
                 <div class="service-card" id="one-event" style="margin-bottom: 1rem;">
@@ -181,10 +184,10 @@
                         shop for you or style a look using what you already own. You'll feel confident, comfortable, and
                         completely put together — without stress.</p>
                     <p class="service-price">Starting at $250</p>
-                    <button type="button" class="btn-cta btn-secondary-cta" onclick="openPaymentModal('one-event')"
-                        style="margin-top: 1rem; width: 100%;">
-                        💳 Pay for This Service
-                    </button>
+                    <a href="/contact.html#calendar-section" class="btn-cta btn-secondary-cta"
+                        style="margin-top: 1rem; width: 100%; display: inline-block; text-align: center; text-decoration: none;">
+                        📅 Book a Free Consult
+                    </a>
                 </div>
 
                 <div class="service-card" id="color-analysis" style="margin-bottom: 1rem;">
@@ -193,10 +196,10 @@
                         skin glow, your eyes pop, and your confidence soar. You'll learn which makeup tones and jewelry
                         metals flatter you most, and receive a digital reference guide for easy use.</p>
                     <p class="service-price">Starting at $200</p>
-                    <button type="button" class="btn-cta btn-secondary-cta" onclick="openPaymentModal('color-analysis')"
-                        style="margin-top: 1rem; width: 100%;">
-                        💳 Pay for This Service
-                    </button>
+                    <a href="/contact.html#calendar-section" class="btn-cta btn-secondary-cta"
+                        style="margin-top: 1rem; width: 100%; display: inline-block; text-align: center; text-decoration: none;">
+                        📅 Book a Free Consult
+                    </a>
                 </div>
 
                 <div class="service-card" id="personal-shopping">
@@ -205,11 +208,10 @@
                         I'll guide you through evaluating pieces that align with your wardrobe goals and lifestyle, teaching you how to make strategic choices that work for you. You'll learn what to look for and how to shop intentionally.</p>
                     <p style="margin-bottom: 0.5rem;">3-hour minimum booking. Travel fee may apply. Virtual sessions available. Plus, 30 days of email support with a guaranteed 48-hour response time.</p>
                     <p class="service-price">$150/hour (3-hour minimum)</p>
-                    <button type="button" class="btn-cta btn-secondary-cta"
-                        onclick="openPaymentModal('personal-shopping')"
-                        style="margin-top: 1rem; width: 100%;">
-                        💳 Pay Deposit ($450)
-                    </button>
+                    <a href="/contact.html#calendar-section" class="btn-cta btn-secondary-cta"
+                        style="margin-top: 1rem; width: 100%; display: inline-block; text-align: center; text-decoration: none;">
+                        📅 Book a Free Consult
+                    </a>
                 </div>
             </div>
 
@@ -249,9 +251,9 @@
                             <tr style="background: #faf8f5;">
                                 <td style="padding: 1rem; border-bottom: 1px solid #e8e4dd;"><strong>The Closet
                                         Edit</strong> ⭐</td>
-                                <td style="padding: 1rem; text-align: center; border-bottom: 1px solid #e8e4dd;">2 hours
+                                <td style="padding: 1rem; text-align: center; border-bottom: 1px solid #e8e4dd;">90 minutes
                                 </td>
-                                <td style="padding: 1rem; text-align: center; border-bottom: 1px solid #e8e4dd;">$395
+                                <td style="padding: 1rem; text-align: center; border-bottom: 1px solid #e8e4dd;">$447 virtual<br>$608 in person
                                 </td>
                                 <td style="padding: 1rem; text-align: center; border-bottom: 1px solid #e8e4dd;">Quick
                                     wardrobe refresh</td>
@@ -288,15 +290,14 @@
                     <!-- Bundle 1 -->
                     <div class="service-card bundle-card"
                         style="background: linear-gradient(135deg, #faf8f5 0%, #f5f0e8 100%); border: 2px solid #d4a574;">
-                        <span class="price-badge popular">Save $145</span>
+                        <span class="price-badge popular">Bundle</span>
                         <h3 style="color: #7a5c28;">Style Starter Bundle</h3>
                         <p style="margin-bottom: 0.5rem;">Perfect for first-time clients:</p>
                         <ul style="margin: 0.5rem 0; padding-left: 1.2rem;">
                             <li>Color Analysis ($200)</li>
-                            <li>The Closet Edit ($395)</li>
+                            <li>The Closet Edit (from $447)</li>
                         </ul>
-                        <p style="margin-top: 0.5rem;"><s style="color: #5f5f5f;">$595</s></p>
-                        <p style="color: #7a5c28; font-weight: 700; font-size: 1.2rem;">Bundle Price: $450</p>
+                        <p style="color: #7a5c28; font-weight: 700; font-size: 1.1rem; margin-top: 0.5rem;"><a href="/contact.html#calendar-section">Ask about bundle pricing →</a></p>
                     </div>
 
                     <!-- Bundle 2 -->
@@ -363,24 +364,14 @@
                         📝 Already Booked? Complete Intake Form
                     </a>
                 </div>
-                <!-- Quick Pay Option -->
+                <!-- Book The Closet Edit -->
                 <div style="margin-top: 2rem; padding-top: 1.5rem; border-top: 1px solid #eee;">
-                    <p style="color: #666; margin-bottom: 1rem;">💳 Ready to pay for a service?</p>
+                    <p style="color: #555; margin-bottom: 1rem;">Ready to book The Closet Edit?</p>
                     <div style="display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: center;">
-                        <button type="button" class="btn-cta btn-secondary-cta" onclick="openPaymentModal('color-analysis')"
-                            style="padding: 0.6rem 1rem; font-size: 0.9rem;">
-                            Pay $200 - Color Analysis
-                        </button>
-                        <button type="button" class="btn-cta btn-secondary-cta"
-                            onclick="openPaymentModal('closet-edit')"
-                            style="padding: 0.6rem 1rem; font-size: 0.9rem;">
-                            Pay $395 - Closet Edit
-                        </button>
-                        <button type="button" class="btn-cta btn-secondary-cta" onclick="openPaymentModal('one-event')"
-                            style="padding: 0.6rem 1rem; font-size: 0.9rem;">
-                            Pay $250 - Event Styling
-                        </button>
+                        <a href="https://buy.stripe.com/cNi5kDghn2Rf3HA46qco004" class="btn-cta btn-secondary-cta" style="padding: 0.6rem 1rem; font-size: 0.9rem; text-decoration: none;">Virtual — $447</a>
+                        <a href="https://buy.stripe.com/9B64gz5CJezXgumdH0co003" class="btn-cta btn-secondary-cta" style="padding: 0.6rem 1rem; font-size: 0.9rem; text-decoration: none;">In Person — $608</a>
                     </div>
+                    <p style="color: #555; margin-top: 1rem; font-size: 0.95rem;">For other services, book a free consult and Adria will send you a booking link.</p>
                 </div>
                 <p class="muted-note" style="text-align: center;">
                     ✓ No obligation • ✓ Virtual or in-person • ✓ 100% satisfaction guaranteed
@@ -403,6 +394,7 @@
                     <li><a href="/">Home</a></li>
                     <li><a href="/about.html">About Me</a></li>
                     <li><a href="/services.html">Services</a></li>
+                    <li><a href="/closet-edit.html">Closet Edit</a></li>
                     <li><a href="/blog.html">Style Blog</a></li>
                     <li><a href="/clothing-matcher/">Clothing Matcher</a></li>
                     <li><a href="/contact.html">Contact</a></li>
@@ -441,7 +433,6 @@
     </button>
 
     <script src="/js/main.min.js?v=3"></script>
-    <script src="/js/payments.js?v=3"></script>
     <script src="/js/auth.js?v=3"></script>
 </body>
 

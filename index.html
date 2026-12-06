@@ -31,7 +31,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/landing.min.css?v=3">
+    <link rel="stylesheet" href="/css/landing.min.css?v=4">
 
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-KY9029WBWZ"></script>
@@ -112,6 +112,7 @@
                 <li><a href="/" class="active" aria-current="page">Home</a></li>
                 <li><a href="/about.html">About</a></li>
                 <li><a href="/services.html">Services</a></li>
+                <li><a href="/closet-edit.html">Closet Edit</a></li>
                 <li><a href="/blog.html">Blog</a></li>
                 <li><a href="/clothing-matcher/">Clothing Matcher</a></li>
                 <li><a href="/contact.html">Contact</a></li>
@@ -233,6 +234,20 @@
             </div>
 
             <!-- Testimonials Section -->
+            <!-- The Closet Edit spotlight -->
+            <section class="cta-section" aria-labelledby="closet-edit-spotlight"
+                style="background: linear-gradient(135deg, #faf8f5 0%, #f5f0e8 100%); padding: 2.5rem; border-radius: 16px; text-align: center; margin: 3rem 0;">
+                <p class="freebie-eyebrow" style="color: #7a5807;">Most popular</p>
+                <h2 id="closet-edit-spotlight">The Closet Edit</h2>
+                <p style="max-width: 640px; margin: 0.75rem auto 1.5rem;">Closet full of clothes but nothing to wear? In 90
+                    minutes, I'll put together 7 cute &amp; comfy outfits from the clothes you already own, on Zoom or
+                    in person in Culpeper, VA.</p>
+                <div class="cta-buttons">
+                    <a href="/closet-edit.html" class="btn-cta btn-primary-cta">See The Closet Edit</a>
+                </div>
+                <p class="muted-note">$447 virtual • $608 in person</p>
+            </section>
+
             <section class="testimonials-section" aria-label="Client testimonials">
                 <div class="testimonials-header">
                     <h2>What My Clients Say</h2>
@@ -285,62 +300,17 @@
                 </div>
             </section>
 
-            <!-- Newsletter Signup -->
-            <section class="newsletter-section" aria-label="Newsletter signup">
-                <h3>Get Style Tips Delivered to Your Inbox</h3>
-                <p>Join my newsletter for exclusive wardrobe tips, seasonal trends, and special offers.</p>
-                <form class="newsletter-form" action="/api/newsletter" method="post" id="newsletterForm">
-                    <input type="email" name="email" placeholder="Enter your email address" required
-                        aria-label="Email address" id="newsletterEmail">
-                    <button type="submit">Subscribe</button>
-                </form>
-                <div id="newsletterMessage" role="status" aria-live="polite" style="margin-top: 1rem; display: none; font-weight: 600;"></div>
-                <p class="newsletter-privacy">No spam, ever. Unsubscribe anytime.</p>
+            <!-- Free guide (signups go to Adria's Flodesk list) -->
+            <section class="freebie-section" aria-labelledby="freebie-title">
+                <img src="/images/free-guide-cute-comfy-outfits.jpg" alt="Adria Cross smiling in a denim jacket" width="220" height="220" loading="lazy">
+                <div class="freebie-copy">
+                    <p class="freebie-eyebrow">Free guide</p>
+                    <h2 id="freebie-title">3 Steps to Cute &amp; Comfy Outfits</h2>
+                    <p>How to make sure what you put together looks cute, comfy and matches the vibe in your head.</p>
+                    <a class="freebie-button" href="https://adriacross.myflodesk.com/3stepstocuteandcomfyoutfits" target="_blank" rel="noopener noreferrer">Get the free guide</a>
+                    <p class="freebie-note">Opens Adria's signup page in a new tab. You'll also get her style emails; unsubscribe anytime.</p>
+                </div>
             </section>
-
-            <script>
-                document.getElementById('newsletterForm').addEventListener('submit', async function (e) {
-                    e.preventDefault();
-                    const form = this;
-                    const email = document.getElementById('newsletterEmail').value;
-                    const messageDiv = document.getElementById('newsletterMessage');
-                    const button = form.querySelector('button');
-
-                    button.disabled = true;
-                    button.textContent = 'Subscribing...';
-                    messageDiv.style.display = 'none';
-
-                    try {
-                        const response = await fetch('/api/newsletter', {
-                            method: 'POST',
-                            headers: {
-                                'Content-Type': 'application/json'
-                            },
-                            body: JSON.stringify({ email: email })
-                        });
-
-                        const data = await response.json().catch(() => ({}));
-
-                        messageDiv.style.display = 'block';
-                        if (response.ok && data.success) {
-                            messageDiv.style.color = '#ffffff';
-                            messageDiv.textContent = data.message || 'Thanks for subscribing!';
-                            form.reset();
-                        } else {
-                            messageDiv.style.color = '#ffe4e1';
-                            messageDiv.textContent = data.error || data.message || 'Something went wrong. Please try again.';
-                        }
-                    } catch (error) {
-                        messageDiv.style.display = 'block';
-                        messageDiv.style.color = '#ffe4e1';
-                        messageDiv.textContent = 'Connection error. Please try again.';
-                        console.error('Newsletter error:', error);
-                    } finally {
-                        button.disabled = false;
-                        button.textContent = 'Subscribe';
-                    }
-                });
-            </script>
         </div>
     </main>
 
@@ -358,6 +328,7 @@
                     <li><a href="/">Home</a></li>
                     <li><a href="/about.html">About Me</a></li>
                     <li><a href="/services.html">Services</a></li>
+                    <li><a href="/closet-edit.html">Closet Edit</a></li>
                     <li><a href="/blog.html">Style Blog</a></li>
                     <li><a href="/clothing-matcher/">Clothing Matcher</a></li>
                     <li><a href="/contact.html">Contact</a></li>

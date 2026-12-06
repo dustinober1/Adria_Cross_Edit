@@ -68,8 +68,11 @@ describeDb('basics', () => {
         expect(res.body.role).toBe('admin');
     });
 
-    it('validates newsletter email', async () => {
-        expect((await request(app).post('/api/newsletter').send({ email: 'not-an-email' })).statusCode).toBe(400);
+    it('sends newsletter signups to Flodesk', async () => {
+        const res = await request(app).post('/api/newsletter').send({ email: 'a@example.com' });
+        expect(res.statusCode).toBe(410);
+        expect(res.body.signupUrl).toMatch(/myflodesk\.com/);
+        expect((await request(app).get('/confirm-newsletter?token=x&email=y')).headers.location).toMatch(/myflodesk\.com/);
     });
 });
 
@@ -178,6 +181,7 @@ describeDb('blog', () => {
         const page = await request(app).get('/blog/spring-edit.html');
         expect(page.statusCode).toBe(200);
         expect(page.text).toContain('<h1>Spring &lt;Edit&gt;</h1>');
+        expect(page.text).toContain('myflodesk.com');
         expect((await request(app).get('/blog.html')).text).toContain('blog/spring-edit.html');
 
         expect((await admin.delete('/api/blog/mixing-patterns-like-a-pro')).statusCode).toBe(200);
