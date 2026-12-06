@@ -5,7 +5,7 @@
   "scripts": {
     "start": "node server.js",
     "check-links": "node scripts/link-checker.js",
-    "test": "jest"
+    "test": "jest --runInBand --forceExit"
   },
   "repository": {
     "type": "git",
@@ -21,31 +21,27 @@
   "homepage": "https://github.com/dustinober1/Adria_Cross_Edit#readme",
   "dependencies": {
     "bcryptjs": "^3.0.3",
-    "better-sqlite3": "^12.5.0",
     "body-parser": "^2.2.1",
-    "connect-sqlite3": "^0.9.16",
+    "connect-pg-simple": "^10.0.0",
     "cookie-parser": "^1.4.7",
-    "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.2.1",
     "express-rate-limit": "^8.2.1",
     "express-session": "^1.18.2",
+    "helmet": "^8.3.0",
+    "joi": "^18.3.2",
     "multer": "^2.0.2",
     "nodemailer": "^7.0.11",
     "passport": "^0.7.0",
     "passport-google-oauth20": "^2.0.0",
     "pg": "^8.16.3",
-    "sqlite": "^5.1.1",
-    "sqlite3": "^5.1.7",
     "square": "^39.0.0",
     "swagger-jsdoc": "^6.2.8",
-    "swagger-ui-express": "^5.0.1"
+    "swagger-ui-express": "^5.0.1",
+    "winston": "^3.19.0"
   },
   "devDependencies": {
-    "helmet": "^8.1.0",
     "jest": "^30.2.0",
-    "joi": "^18.0.2",
-    "supertest": "^7.1.4",
-    "winston": "^3.19.0"
+    "supertest": "^7.1.4"
   }
 }

@@ -7,46 +7,77 @@
     'use strict';
 
     // ============================================
+    // Helpers
+    // ============================================
+    const escapeHTML = (value) => String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    window.escapeHTML = escapeHTML;
+
+    const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+    /**
+     * Keep keyboard focus inside a container while it is open.
+     * Returns a keydown handler to attach to the container.
+     */
+    const trapFocus = (container) => (e) => {
+        if (e.key !== 'Tab') return;
+        const focusable = Array.from(container.querySelectorAll(FOCUSABLE))
+            .filter(el => el.offsetParent !== null || el === document.activeElement);
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+            e.preventDefault();
+            last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+            e.preventDefault();
+            first.focus();
+        }
+    };
+
+    window.trapFocus = trapFocus;
+
+    // ============================================
     // Mobile Navigation Toggle
     // ============================================
     const initMobileNav = () => {
         const navToggle = document.getElementById('navToggle');
         const navMenu = document.getElementById('navMenu');
-        const navLinks = document.querySelectorAll('#navMenu a');
 
         if (!navToggle || !navMenu) return;
 
+        navToggle.setAttribute('aria-controls', 'navMenu');
+        navToggle.setAttribute('aria-expanded', 'false');
+
+        const setOpen = (open) => {
+            navToggle.classList.toggle('active', open);
+            navMenu.classList.toggle('active', open);
+            navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
+
         navToggle.addEventListener('click', () => {
-            const isExpanded = navToggle.getAttribute('aria-expanded') === 'true';
-            navToggle.classList.toggle('active');
-            navMenu.classList.toggle('active');
-            navToggle.setAttribute('aria-expanded', !isExpanded);
+            setOpen(navToggle.getAttribute('aria-expanded') !== 'true');
         });
 
         // Close menu when a link is clicked
-        navLinks.forEach(link => {
-            link.addEventListener('click', () => {
-                navToggle.classList.remove('active');
-                navMenu.classList.remove('active');
-                navToggle.setAttribute('aria-expanded', 'false');
-            });
+        navMenu.querySelectorAll('a').forEach(link => {
+            link.addEventListener('click', () => setOpen(false));
         });
 
         // Close menu when clicking outside
         document.addEventListener('click', (e) => {
-            if (!e.target.closest('.top-nav')) {
-                navToggle.classList.remove('active');
-                navMenu.classList.remove('active');
-                navToggle.setAttribute('aria-expanded', 'false');
-            }
+            if (!e.target.closest('.top-nav')) setOpen(false);
         });
 
         // Keyboard navigation - close on Escape
         document.addEventListener('keydown', (e) => {
             if (e.key === 'Escape' && navMenu.classList.contains('active')) {
-                navToggle.classList.remove('active');
-                navMenu.classList.remove('active');
-                navToggle.setAttribute('aria-expanded', 'false');
+                setOpen(false);
                 navToggle.focus();
             }
         });
@@ -100,40 +131,34 @@
         const faqQuestions = document.querySelectorAll('.faq-question');
         if (faqQuestions.length === 0) return;
 
+        const setExpanded = (question, expanded) => {
+            const answer = question.nextElementSibling;
+            const toggle = question.querySelector('.faq-toggle');
+            if (answer) answer.classList.toggle('show', expanded);
+            if (toggle) toggle.textContent = expanded ? '−' : '+';
+            question.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        };
+
         faqQuestions.forEach(question => {
+            if (!question.hasAttribute('aria-expanded')) question.setAttribute('aria-expanded', 'false');
+
             question.addEventListener('click', () => {
-                const answer = question.nextElementSibling;
-                const toggle = question.querySelector('.faq-toggle');
-
-                if (answer.classList.contains('show')) {
-                    answer.classList.remove('show');
-                    if (toggle) toggle.textContent = '+';
-                    question.setAttribute('aria-expanded', 'false');
-                } else {
-                    // Close other open FAQ items
-                    document.querySelectorAll('.faq-answer.show').forEach(item => {
-                        item.classList.remove('show');
-                    });
-                    document.querySelectorAll('.faq-toggle').forEach(t => {
-                        t.textContent = '+';
-                    });
-                    document.querySelectorAll('.faq-question').forEach(q => {
-                        q.setAttribute('aria-expanded', 'false');
-                    });
-
-                    answer.classList.add('show');
-                    if (toggle) toggle.textContent = '−';
-                    question.setAttribute('aria-expanded', 'true');
-                }
+                const isOpen = question.getAttribute('aria-expanded') === 'true';
+                faqQuestions.forEach(q => setExpanded(q, false));
+                if (!isOpen) setExpanded(question, true);
             });
 
-            // Keyboard support
-            question.addEventListener('keydown', (e) => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                    e.preventDefault();
-                    question.click();
-                }
-            });
+            // Keyboard support for non-button markup
+            if (question.tagName !== 'BUTTON') {
+                question.setAttribute('role', 'button');
+                question.setAttribute('tabindex', '0');
+                question.addEventListener('keydown', (e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        question.click();
+                    }
+                });
+            }
         });
     };
 
@@ -143,55 +168,6 @@
     window.validateEmail = (email) => {
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         return emailRegex.test(email);
-    };
-
-    // ============================================
-    // Newsletter Form Handling
-    // ============================================
-    const initNewsletterForm = () => {
-        const form = document.querySelector('.newsletter-form');
-        if (!form) return;
-
-        const emailInput = form.querySelector('input[type="email"]');
-        const submitBtn = form.querySelector('button[type="submit"]');
-
-        // Real-time validation
-        emailInput.addEventListener('input', () => {
-            if (emailInput.value && !window.validateEmail(emailInput.value)) {
-                emailInput.style.borderColor = '#dc3545';
-            } else {
-                emailInput.style.borderColor = '';
-            }
-        });
-
-        form.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const email = emailInput.value;
-
-            if (!window.validateEmail(email)) {
-                showNotification('Please enter a valid email address.', 'error');
-                emailInput.focus();
-                return;
-            }
-
-            // Disable form during submission
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Subscribing...';
-
-            try {
-                // Simulate API call - replace with actual newsletter service integration
-                await new Promise(resolve => setTimeout(resolve, 1000));
-
-                // Show success message
-                showNotification('Thank you for subscribing! Check your inbox for a welcome email.', 'success');
-                form.reset();
-            } catch (error) {
-                showNotification('Subscription failed. Please try again.', 'error');
-            } finally {
-                submitBtn.disabled = false;
-                submitBtn.textContent = 'Subscribe';
-            }
-        });
     };
 
     // ============================================
@@ -206,17 +182,22 @@
 
         const notification = document.createElement('div');
         notification.className = `site-notification site-notification--${type}`;
-        notification.setAttribute('role', 'alert');
+        notification.setAttribute('role', type === 'error' ? 'alert' : 'status');
         notification.setAttribute('aria-live', 'polite');
-        notification.innerHTML = `
-            <span>${message}</span>
-            <button class="notification-close" aria-label="Close notification">&times;</button>
-        `;
+
+        const text = document.createElement('span');
+        text.textContent = message;
+        const closeBtn = document.createElement('button');
+        closeBtn.className = 'notification-close';
+        closeBtn.type = 'button';
+        closeBtn.setAttribute('aria-label', 'Close notification');
+        closeBtn.innerHTML = '&times;';
+        notification.append(text, closeBtn);
 
         document.body.appendChild(notification);
 
         // Add close functionality
-        notification.querySelector('.notification-close').addEventListener('click', () => {
+        closeBtn.addEventListener('click', () => {
             notification.classList.add('fade-out');
             setTimeout(() => notification.remove(), 300);
         });
@@ -248,15 +229,10 @@
                 const formWrapper = document.getElementById(target);
 
                 if (formWrapper) {
-                    // Hide all form wrappers
                     document.querySelectorAll('.form-wrapper').forEach(wrapper => {
                         wrapper.style.display = 'none';
                     });
-
-                    // Deactivate all toggle buttons
                     toggleBtns.forEach(b => b.classList.remove('active'));
-
-                    // Show target and activate button
                     formWrapper.style.display = 'block';
                     btn.classList.add('active');
                 }
@@ -271,9 +247,14 @@
         document.querySelectorAll('a[href^="#"]').forEach(anchor => {
             anchor.addEventListener('click', function (e) {
                 const href = this.getAttribute('href');
-                if (href === '#') return;
+                if (href === '#' || href.length < 2) return;
 
-                const target = document.querySelector(href);
+                let target = null;
+                try {
+                    target = document.querySelector(href);
+                } catch (err) {
+                    return;
+                }
                 if (target) {
                     e.preventDefault();
                     target.scrollIntoView({
@@ -281,8 +262,8 @@
                         block: 'start'
                     });
                     // Set focus to target for accessibility
-                    target.setAttribute('tabindex', '-1');
-                    target.focus();
+                    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+                    target.focus({ preventScroll: true });
                 }
             });
         });
@@ -295,32 +276,26 @@
         const instagramPosts = document.querySelectorAll('.instagram-post');
         if (instagramPosts.length === 0) return;
 
-        // Add fallback for each Instagram post
         instagramPosts.forEach(post => {
             const iframe = post.querySelector('iframe');
             if (!iframe) return;
 
-            // Set a timeout for iframe load
             const loadTimeout = setTimeout(() => {
-                // If iframe hasn't loaded properly, show fallback
                 if (!iframe.contentWindow || iframe.offsetHeight < 100) {
                     showInstagramFallback(post);
                 }
             }, 8000);
 
-            // Clear timeout on successful load
             iframe.addEventListener('load', () => {
                 clearTimeout(loadTimeout);
             });
 
-            // Handle iframe error
             iframe.addEventListener('error', () => {
                 clearTimeout(loadTimeout);
                 showInstagramFallback(post);
             });
         });
 
-        // Handle data-src lazy loading
         const lazyIframes = document.querySelectorAll('.instagram-post iframe[data-src]');
         if (lazyIframes.length === 0) return;
 
@@ -343,7 +318,6 @@
 
             lazyIframes.forEach(post => observer.observe(post));
         } else {
-            // Fallback for older browsers
             lazyIframes.forEach(post => {
                 post.src = post.dataset.src;
                 post.removeAttribute('data-src');
@@ -354,13 +328,13 @@
     // Instagram fallback display
     const showInstagramFallback = (postElement) => {
         postElement.innerHTML = `
-            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; 
-                        height: 100%; min-height: 280px; background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 100%); 
+            <div style="display: flex; flex-direction: column; align-items: center; justify-content: center;
+                        height: 100%; min-height: 280px; background: linear-gradient(135deg, #f5f5f5 0%, #e8e8e8 100%);
                         border-radius: 8px; padding: 1.5rem; text-align: center;">
-                <span style="font-size: 2.5rem; margin-bottom: 0.5rem;">📸</span>
-                <p style="color: #666; margin-bottom: 1rem; font-size: 0.9rem;">Instagram content couldn't load</p>
+                <span style="font-size: 2.5rem; margin-bottom: 0.5rem;" aria-hidden="true">📸</span>
+                <p style="color: #555; margin-bottom: 1rem; font-size: 0.9rem;">Instagram content couldn't load</p>
                 <a href="https://www.instagram.com/adriacrossedit/" target="_blank" rel="noopener noreferrer"
-                   style="background: linear-gradient(135deg, #d4a574 0%, #c19a5d 100%); color: white; 
+                   style="background: linear-gradient(135deg, #8a6a2f 0%, #7a5c28 100%); color: white;
                           padding: 0.6rem 1.2rem; border-radius: 20px; text-decoration: none; font-weight: 600;
                           font-size: 0.85rem; transition: transform 0.2s;">
                     View on Instagram
@@ -379,26 +353,23 @@
         formIframes.forEach(iframe => {
             const wrapper = iframe.parentElement;
 
-            // Add loading state
             const loadingIndicator = document.createElement('div');
             loadingIndicator.className = 'form-loading';
             loadingIndicator.innerHTML = '<div class="loading-spinner"></div><span>Loading form...</span>';
             loadingIndicator.setAttribute('aria-live', 'polite');
             wrapper.insertBefore(loadingIndicator, iframe);
 
-            // Handle successful load
             iframe.addEventListener('load', () => {
                 loadingIndicator.remove();
                 iframe.style.opacity = '1';
             });
 
-            // Handle load timeout/error
             const timeout = setTimeout(() => {
                 if (loadingIndicator.parentNode) {
                     loadingIndicator.innerHTML = `
                         <div class="form-error">
                             <p>The form is taking longer than expected to load.</p>
-                            <button onclick="location.reload()" class="btn-cta btn-secondary-cta">Refresh Page</button>
+                            <button type="button" onclick="location.reload()" class="btn-cta btn-secondary-cta">Refresh Page</button>
                         </div>
                     `;
                 }
@@ -409,17 +380,150 @@
     };
 
     // ============================================
+    // Keep the footer copyright year current
+    // ============================================
+    const initCurrentYear = () => {
+        const year = String(new Date().getFullYear());
+        document.querySelectorAll('.js-current-year').forEach(el => {
+            el.textContent = year;
+        });
+    };
+
+    // ============================================
     // Initialize All Modules
     // ============================================
     const init = () => {
         initMobileNav();
         initDarkMode();
         initFaqAccordion();
-        initNewsletterForm();
         initFormToggle();
         initSmoothScroll();
         initLazyInstagram();
         initFormLoadingStates();
+        initCurrentYear();
+        initSearch();
+    };
+
+    // Export showNotification for external use
+    window.showNotification = showNotification;
+
+    // ============================================
+    // Search Functionality
+    // ============================================
+    const initSearch = () => {
+        if (document.getElementById('searchModal')) return;
+
+        const searchModalHTML = `
+            <div id="searchModal" class="search-modal" role="dialog" aria-modal="true" aria-labelledby="searchModalTitle" hidden>
+                <div class="search-container">
+                    <div class="search-header">
+                        <h2 id="searchModalTitle" class="search-title" style="margin: 0; font-size: 1.2rem; color: var(--primary-color);">Search Adria Cross</h2>
+                        <button type="button" id="closeSearch" class="close-search" aria-label="Close search">&times;</button>
+                    </div>
+                    <div class="search-input-wrapper">
+                        <span class="search-icon-input" aria-hidden="true">🔍</span>
+                        <input type="search" id="searchInput" class="search-input" placeholder="What are you looking for..." aria-label="Search site content" autocomplete="off">
+                    </div>
+                    <div id="searchResults" class="search-results" aria-live="polite"></div>
+                </div>
+            </div>
+        `;
+        document.body.insertAdjacentHTML('beforeend', searchModalHTML);
+
+        const modal = document.getElementById('searchModal');
+        const input = document.getElementById('searchInput');
+        const resultsContainer = document.getElementById('searchResults');
+        let searchIndex = [];
+        let lastFocused = null;
+
+        const loadSearchIndex = async () => {
+            if (searchIndex.length > 0) return;
+            try {
+                const response = await fetch('/search.json');
+                if (response.ok) searchIndex = await response.json();
+            } catch (err) {
+                console.error('Failed to load search index', err);
+            }
+        };
+
+        const performSearch = (query) => {
+            const trimmed = query.trim();
+            if (!trimmed) {
+                resultsContainer.innerHTML = '';
+                return;
+            }
+
+            const lowerQuery = trimmed.toLowerCase();
+            const results = searchIndex.filter(item =>
+                String(item.title || '').toLowerCase().includes(lowerQuery) ||
+                String(item.keywords || '').toLowerCase().includes(lowerQuery) ||
+                String(item.summary || '').toLowerCase().includes(lowerQuery)
+            );
+
+            if (results.length === 0) {
+                resultsContainer.innerHTML = `<p style="text-align:center; color:#555;">No results found for "${escapeHTML(trimmed)}"</p>`;
+            } else {
+                resultsContainer.innerHTML = results.map(item => {
+                    const url = String(item.url || '');
+                    const safeUrl = url.startsWith('/') && !url.startsWith('//') ? url : '/';
+                    return `
+                    <a href="${escapeHTML(safeUrl)}" class="search-result-item">
+                        <span class="search-result-title">
+                            <span class="search-result-category">${escapeHTML(item.category)}</span>
+                            ${escapeHTML(item.title)}
+                        </span>
+                        <span class="search-result-summary">${escapeHTML(item.summary)}</span>
+                    </a>
+                `;
+                }).join('');
+            }
+        };
+
+        const onTrapKeydown = trapFocus(modal);
+
+        const openSearch = (trigger) => {
+            lastFocused = trigger || document.activeElement;
+            loadSearchIndex();
+            modal.hidden = false;
+            modal.classList.add('active');
+            document.body.style.overflow = 'hidden';
+            modal.addEventListener('keydown', onTrapKeydown);
+            input.focus();
+        };
+
+        const closeSearch = () => {
+            if (!modal.classList.contains('active')) return;
+            modal.classList.remove('active');
+            modal.hidden = true;
+            document.body.style.overflow = '';
+            modal.removeEventListener('keydown', onTrapKeydown);
+            if (lastFocused && typeof lastFocused.focus === 'function') {
+                lastFocused.focus();
+            }
+        };
+
+        document.addEventListener('click', (e) => {
+            const trigger = e.target.closest('.search-trigger');
+            if (trigger) {
+                e.preventDefault();
+                openSearch(trigger);
+                return;
+            }
+
+            if (e.target === modal || e.target.closest('#closeSearch')) {
+                closeSearch();
+            }
+        });
+
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && modal.classList.contains('active')) {
+                closeSearch();
+            }
+        });
+
+        input.addEventListener('input', (e) => {
+            performSearch(e.target.value);
+        });
     };
 
     // Run on DOM ready
@@ -429,125 +533,14 @@
         init();
     }
 
-    // Export showNotification for external use
-    window.showNotification = showNotification;
-
-    // ============================================
-    // Search Functionality
-    // ============================================
-    const initSearch = () => {
-        // 1. Inject Search Modal
-        const searchModalHTML = `
-            <div id="searchModal" class="search-modal" role="dialog" aria-modal="true" aria-label="Search">
-                <div class="search-container">
-                    <div class="search-header">
-                        <h3>Search Adria Cross</h3>
-                        <button id="closeSearch" class="close-search" aria-label="Close search">&times;</button>
-                    </div>
-                    <div class="search-input-wrapper">
-                        <span class="search-icon-input">🔍</span>
-                        <input type="text" id="searchInput" class="search-input" placeholder="What are you looking for..." aria-label="Search site content">
-                    </div>
-                    <div id="searchResults" class="search-results">
-                        <!-- Results will appear here -->
-                    </div>
-                </div>
-            </div>
-        `;
-        document.body.insertAdjacentHTML('beforeend', searchModalHTML);
-
-        const modal = document.getElementById('searchModal');
-        const input = document.getElementById('searchInput');
-        const resultsContainer = document.getElementById('searchResults');
-        const closeBtn = document.getElementById('closeSearch');
-        let searchIndex = [];
-
-        // 2. Fetch Index
-        const loadSearchIndex = async () => {
-            if (searchIndex.length > 0) return;
-            try {
-                const response = await fetch('/search.json');
-                searchIndex = await response.json();
-            } catch (err) {
-                console.error('Failed to load search index', err);
-            }
-        };
-
-        // 3. Search Logic
-        const performSearch = (query) => {
-            if (!query) {
-                resultsContainer.innerHTML = '';
-                return;
-            }
-
-            const lowerQuery = query.toLowerCase();
-            const results = searchIndex.filter(item => {
-                return item.title.toLowerCase().includes(lowerQuery) ||
-                    item.keywords.toLowerCase().includes(lowerQuery) ||
-                    item.summary.toLowerCase().includes(lowerQuery);
-            });
-
-            if (results.length === 0) {
-                resultsContainer.innerHTML = `<p style="text-align:center; color:#888;">No results found for "${query}"</p>`;
-            } else {
-                resultsContainer.innerHTML = results.map(item => `
-                    <a href="${item.url}" class="search-result-item">
-                        <span class="search-result-title">
-                            <span class="search-result-category">${item.category}</span>
-                            ${item.title}
-                        </span>
-                        <span class="search-result-summary">${item.summary}</span>
-                    </a>
-                `).join('');
-            }
-        };
-
-        // 4. Event Listeners
-        document.addEventListener('click', (e) => {
-            // Open Search
-            if (e.target.closest('.search-trigger')) {
-                e.preventDefault();
-                loadSearchIndex(); // Load data only when needed
-                modal.classList.add('active');
-                input.focus();
-                document.body.style.overflow = 'hidden'; // Prevent scrolling
-            }
-
-            // Close Search (Button or Overlay)
-            if (e.target === modal || e.target.closest('#closeSearch')) {
-                modal.classList.remove('active');
-                document.body.style.overflow = '';
-            }
-        });
-
-        // Close on Escape
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && modal.classList.contains('active')) {
-                modal.classList.remove('active');
-                document.body.style.overflow = '';
-            }
-        });
-
-        // Type to Search
-        input.addEventListener('input', (e) => {
-            performSearch(e.target.value);
-        });
-    };
-
-    // Initialize Search
-    initSearch();
-
     // ============================================
     // Service Worker Registration
     // ============================================
     if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-            navigator.serviceWorker.register('/sw.js')
-                .then((registration) => {
-                    console.log('ServiceWorker registration successful with scope: ', registration.scope);
-                }, (err) => {
-                    console.log('ServiceWorker registration failed: ', err);
-                });
+            navigator.serviceWorker.register('/sw.js').catch((err) => {
+                console.log('ServiceWorker registration failed: ', err);
+            });
         });
     }
 
@@ -555,7 +548,6 @@
     // PWA Install Tracking
     // ============================================
     window.addEventListener('appinstalled', () => {
-        console.log('PWA was installed');
         if (typeof gtag === 'function') {
             gtag('event', 'pwa_install', {
                 'event_category': 'pwa',

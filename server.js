@@ -1,35 +1,35 @@
-// Server configuration - Updated Dec 25, 2025 00:15 UTC
 const express = require('express');
-const cors = require('cors');
 const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
+const crypto = require('crypto');
 const session = require('express-session');
-const SQLiteStore = require('connect-sqlite3')(session);
+const PgSession = require('connect-pg-simple')(session);
 const path = require('path');
 const multer = require('multer');
 const fs = require('fs');
 const rateLimit = require('express-rate-limit');
 require('dotenv').config();
 const nodemailer = require('nodemailer');
-const sqlite3 = require('sqlite3');
 const helmet = require('helmet');
 const logger = require('./logger');
 const Joi = require('joi');
-const swaggerJsdoc = require('swagger-jsdoc');
-const swaggerUi = require('swagger-ui-express');
 const { runMigrations } = require('./scripts/migrate');
 const passport = require('passport');
 const cookieParser = require('cookie-parser');
 const configurePassport = require('./config/passport');
 const authRoutes = require('./routes/auth');
-const { isAuthenticated, isAdmin } = require('./middleware/auth');
+const { isAuthenticated, createRequireAdmin } = require('./middleware/auth');
+
+const IS_PRODUCTION = process.env.NODE_ENV === 'production';
+const SITE_URL = 'https://www.adriacrossedit.com';
+const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'adria@adriacrossedit.com';
+const KNOWN_DEFAULT_ADMIN_PASSWORDS = ['adria2025', 'your_secure_admin_password'];
 
 // ============================================
 // Square SDK Configuration
 // ============================================
 const { Client, Environment } = require('square');
 
-let squareClient = null;
 let paymentsApi = null;
 let invoicesApi = null;
 let customersApi = null;
@@ -37,7 +37,7 @@ let checkoutApi = null;
 let ordersApi = null;
 
 if (process.env.SQUARE_ACCESS_TOKEN) {
-    squareClient = new Client({
+    const squareClient = new Client({
         accessToken: process.env.SQUARE_ACCESS_TOKEN,
         environment: process.env.SQUARE_ENVIRONMENT === 'production'
             ? Environment.Production
@@ -53,321 +53,213 @@ if (process.env.SQUARE_ACCESS_TOKEN) {
     logger.warn('SQUARE_ACCESS_TOKEN not set. Payment features will be disabled.');
 }
 
+// Prices are set here on the server; the browser only sends a service id.
+const SERVICE_CATALOG = {
+    'closet-edit': { name: 'The Closet Edit - 2 Hours', price: 395 },
+    'wardrobe-overhaul': { name: 'Complete Wardrobe Overhaul', price: 1200 },
+    'one-event': { name: 'One-Event Styling', price: 250 },
+    'color-analysis': { name: 'Color Analysis', price: 200 },
+    'personal-shopping': { name: 'Personal Shopping Experience (3-hour minimum)', price: 450 }
+};
+
 const app = express();
 const port = process.env.PORT || 3000;
 app.set('trust proxy', 1);
 
 logger.info(`Server starting in ${process.env.NODE_ENV || 'development'} mode on port ${port}`);
 
-// ============================================
-// API Documentation (Swagger)
-// ============================================
-const swaggerOptions = {
-    definition: {
-        openapi: '3.0.0',
-        info: {
-            title: 'Adria Cross Edit API',
-            version: '1.0.0',
-            description: 'API documentation for the Adria Cross Edit full-stack application',
+// API docs are a development aid only; never expose the full API map in production.
+if (!IS_PRODUCTION) {
+    const swaggerJsdoc = require('swagger-jsdoc');
+    const swaggerUi = require('swagger-ui-express');
+    const swaggerSpec = swaggerJsdoc({
+        definition: {
+            openapi: '3.0.0',
+            info: { title: 'Adria Cross Edit API', version: '1.0.0' },
+            servers: [{ url: process.env.BASE_URL || `http://localhost:${port}` }],
         },
-        servers: [
-            {
-                url: process.env.BASE_URL || `http://localhost:${port}`,
-                description: 'Current Server',
-            },
-        ],
-    },
-    apis: ['./server.js'], // Files containing annotations
-};
-
-const swaggerSpec = swaggerJsdoc(swaggerOptions);
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+        apis: ['./server.js'],
+    });
+    app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+}
 
 // Security: Enforce Environment Variables
 if (!process.env.DATABASE_URL) {
-    if (process.env.NODE_ENV === 'production') {
-        logger.error('CRITICAL: DATABASE_URL is missing in production. Exiting.');
-        process.exit(1);
-    }
-    logger.error('CRITICAL: DATABASE_URL is missing. DB features will fail.');
+    logger.error('CRITICAL: DATABASE_URL (PostgreSQL) is missing. Exiting.');
+    process.exit(1);
 }
 if (!process.env.SESSION_SECRET) {
-    if (process.env.NODE_ENV === 'production') {
+    if (IS_PRODUCTION) {
         logger.error('CRITICAL: SESSION_SECRET is missing in production. Exiting.');
         process.exit(1);
     }
     logger.warn('WARNING: SESSION_SECRET is missing. Using insecure default for development.');
 }
-if (!process.env.ADMIN_PASSWORD) {
-    if (process.env.NODE_ENV === 'production') {
-        logger.error('CRITICAL: ADMIN_PASSWORD is missing in production. Exiting.');
+if (!process.env.ADMIN_PASSWORD || KNOWN_DEFAULT_ADMIN_PASSWORDS.includes(process.env.ADMIN_PASSWORD)) {
+    if (IS_PRODUCTION) {
+        logger.error('CRITICAL: ADMIN_PASSWORD is missing or set to a publicly known default. Set a new, strong ADMIN_PASSWORD. Exiting.');
         process.exit(1);
     }
-    logger.warn('CRITICAL: ADMIN_PASSWORD not set. Admin login will use insecure default until set.');
+    logger.warn('WARNING: ADMIN_PASSWORD is missing or a known default. Set a strong ADMIN_PASSWORD.');
 }
 
-let pool;
-let db;
-let dbReady = Promise.resolve(); // Default to resolved for PostgreSQL
+const pool = new Pool({
+    connectionString: process.env.DATABASE_URL,
+    ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false }
+});
 
-// Initialize database based on DATABASE_URL
-if (process.env.DATABASE_URL && process.env.DATABASE_URL.startsWith('sqlite:')) {
-    // SQLite configuration
-    const sqlite = require('sqlite');
-    const { open } = require('sqlite');
-    const fs = require('fs');
-    const path = require('path');
-
-    let dbPath = process.env.DATABASE_URL.replace('sqlite:', '');
-
-    // In production/Render, use /tmp for writable SQLite database storage
-    if (process.env.NODE_ENV === 'production' && !path.isAbsolute(dbPath)) {
-        dbPath = path.join('/tmp', 'adria_cross.db');
-        logger.info(`Production: Using SQLite at ${dbPath}`);
-    }
-
-    // Ensure database directory exists (synchronously, before any DB operations)
-    const dbDir = path.dirname(dbPath);
-    if (!fs.existsSync(dbDir)) {
-        logger.info(`Creating database directory: ${dbDir}`);
-        try {
-            fs.mkdirSync(dbDir, { recursive: true });
-        } catch (mkdirErr) {
-            logger.error(`Failed to create database directory ${dbDir}:`, mkdirErr);
-        }
-    }
-
-    let db;
-
-    // Create wrapper pool-like interface for SQLite
-    pool = {
-        query: async (sql, params = []) => {
-            try {
-                if (!db) {
-                    throw new Error('Database not initialized');
-                }
-
-                // Convert PostgreSQL-style $1, $2, etc. to SQLite ? placeholders
-                let sqliteQuery = sql;
-                let sqliteParams = params;
-
-                // Check if the query uses PostgreSQL-style placeholders
-                if (sql.includes('$1')) {
-                    // Replace $N with ? and reorder params if needed
-                    // PostgreSQL allows reusing the same placeholder ($1 can appear multiple times)
-                    // SQLite requires one ? for each parameter position
-                    const placeholderMatches = sql.match(/\$(\d+)/g) || [];
-                    sqliteParams = [];
-
-                    placeholderMatches.forEach(placeholder => {
-                        const index = parseInt(placeholder.substring(1)) - 1; // $1 -> index 0
-                        sqliteParams.push(params[index]);
-                    });
-
-                    // Replace all $N with ?
-                    sqliteQuery = sql.replace(/\$\d+/g, '?');
-                }
-
-                if (sqliteQuery.trim().toLowerCase().startsWith('select')) {
-                    const result = await db.all(sqliteQuery, sqliteParams);
-                    return { rows: result };
-                } else {
-                    await db.run(sqliteQuery, sqliteParams);
-                    return { rows: [] };
-                }
-            } catch (error) {
-                throw error;
-            }
-        }
-    };
-
-    // Initialize SQLite database
-    async function initSqliteDb() {
-        try {
-            logger.info(`Opening SQLite database at: ${dbPath}`);
-            db = await open({
-                filename: dbPath,
-                driver: sqlite3.Database
-            });
-            logger.info('SQLite database opened successfully');
-
-            // Run central migrations and wait for completion
-            logger.info('Starting migrations...');
-            await runMigrations(pool);
-            logger.info('Migrations completed, now creating admin user...');
-
-            // Create default admin user if not exists
-            // First, check if the role column exists (migration 003)
-            const tableInfo = await db.all('PRAGMA table_info(users)');
-            const hasRoleColumn = tableInfo.some(col => col.name === 'role');
-            logger.info(`Users table columns: ${tableInfo.map(c => c.name).join(', ')}, hasRoleColumn: ${hasRoleColumn}`);
-
-            const adminCheck = await db.get('SELECT * FROM users WHERE username = ?', ['admin']);
-            logger.info(`Admin check result: ${adminCheck ? 'user exists with id=' + adminCheck.id : 'user not found'}`);
-
-            if (!adminCheck) {
-                const password = process.env.ADMIN_PASSWORD || 'adria2025';
-                logger.info(`Creating admin user with password from ${process.env.ADMIN_PASSWORD ? 'ADMIN_PASSWORD env var' : 'default'}`);
-                const hash = bcrypt.hashSync(password, 10);
-
-                // Insert with or without role column depending on schema state
-                if (hasRoleColumn) {
-                    await db.run('INSERT INTO users (username, password, role) VALUES (?, ?, ?)', ['admin', hash, 'admin']);
-                } else {
-                    await db.run('INSERT INTO users (username, password) VALUES (?, ?)', ['admin', hash]);
-                }
-                logger.info('Created default admin user');
-
-                // Verify the admin was created
-                const verifyAdmin = await db.get('SELECT id, username FROM users WHERE username = ?', ['admin']);
-                logger.info(`Admin verification: ${JSON.stringify(verifyAdmin)}`);
-            } else if (hasRoleColumn) {
-                // Check if admin user needs role update
-                logger.info(`Admin user exists, current role: "${adminCheck.role}"`);
-                if (!adminCheck.role || adminCheck.role !== 'admin') {
-                    // Ensure existing admin user has admin role
-                    await db.run('UPDATE users SET role = ? WHERE username = ?', ['admin', 'admin']);
-                    logger.info('Updated admin user role to admin');
-                } else {
-                    logger.info('Admin user already has correct role');
-                }
-            }
-
-            logger.info('SQLite database initialized successfully');
-        } catch (err) {
-            logger.error('Error initializing SQLite database:', err);
-            throw err; // Re-throw to fail fast in production
-        }
-    }
-
-    // Assign to outer dbReady for server startup to await
-    dbReady = initSqliteDb().catch(err => {
-        logger.error('Fatal: Database initialization failed, exiting:', err);
-        process.exit(1);
-    });
-} else {
-    // PostgreSQL configuration
-    const { Pool } = require('pg');
-    pool = new Pool({
-        connectionString: process.env.DATABASE_URL,
-        ssl: process.env.DATABASE_URL ? { rejectUnauthorized: false } : false
-    });
-}
+const requireAdmin = createRequireAdmin(pool);
 
 // Rate Limiting
 const loginLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutes
-    max: 5, // 5 attempts per window
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    skipSuccessfulRequests: true, // only failed attempts count
     message: { error: 'Too many login attempts. Please try again in 15 minutes.' }
 });
 
 const appointmentLimiter = rateLimit({
-    windowMs: 60 * 60 * 1000, // 1 hour
-    max: 10, // 10 appointments per hour
+    windowMs: 60 * 60 * 1000,
+    max: 10,
     message: { error: 'Too many requests. Please try again later.' }
+});
+
+const intakeLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 5,
+    message: { error: 'Too many submissions. Please try again later.' }
+});
+
+const lookupLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 20,
+    message: { error: 'Too many requests. Please try again later.' }
+});
+
+const paymentLimiter = rateLimit({
+    windowMs: 60 * 60 * 1000,
+    max: 10,
+    message: { error: 'Too many payment requests. Please try again later.' }
 });
 
 const globalLimiter = rateLimit({
     windowMs: 15 * 60 * 1000,
-    max: 1000, // Basic DDOS protection
+    max: 1000,
     message: { error: 'Too many requests from this IP.' }
 });
 
 app.use(globalLimiter);
 
-// Multer setup with File Security
-const UPLOAD_ROOT = path.join(__dirname, 'uploads');
-if (!fs.existsSync(UPLOAD_ROOT)) {
-    fs.mkdirSync(UPLOAD_ROOT, { recursive: true });
-}
-
-const storage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, UPLOAD_ROOT);
-    },
-    filename: (req, file, cb) => {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, 'styledata-' + uniqueSuffix + path.extname(file.originalname));
-    }
-});
-
-const upload = multer({
-    storage: storage,
-    limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
-    fileFilter: (req, file, cb) => {
-        const allowedTypes = /jpeg|jpg|png|webp/;
-        const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-        const mimetype = allowedTypes.test(file.mimetype);
-        if (extname && mimetype) {
-            return cb(null, true);
-        }
-        cb(new Error('Only images (JPEG, PNG, WebP) are allowed!'));
-    }
-});
-
-// Initialize Tables (PostgreSQL)
-const initDb = async () => {
-    try {
-        await runMigrations(pool);
-
-        // Defaults - Create admin user
-        const userCheck = await pool.query('SELECT * FROM users WHERE username = $1', ['admin']);
-        if (userCheck.rows.length === 0) {
-            const password = process.env.ADMIN_PASSWORD || 'adria2025';
-            const hash = bcrypt.hashSync(password, 10);
-            await pool.query('INSERT INTO users (username, password, role) VALUES ($1, $2, $3)', ['admin', hash, 'admin']);
-            logger.info('Created default admin user with admin role');
-        } else {
-            // Check if existing admin user has the correct role
-            const adminUser = userCheck.rows[0];
-            logger.info(`Admin user exists, current role: "${adminUser.role}"`);
-            if (!adminUser.role || adminUser.role !== 'admin') {
-                await pool.query('UPDATE users SET role = $1 WHERE username = $2', ['admin', 'admin']);
-                logger.info('Updated admin user role to admin');
-            }
-        }
-
-        const availCheck = await pool.query('SELECT COUNT(*) FROM availability_config');
-        if (parseInt(availCheck.rows[0].count) === 0) {
-            const defaultSlots = JSON.stringify(["09:00 AM", "10:00 AM", "11:00 AM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM"]);
-            for (let i = 0; i < 7; i++) {
-                const enabled = (i > 0 && i < 6) ? 1 : 0;
-                const slots = enabled ? defaultSlots : '[]';
-                await pool.query('INSERT INTO availability_config (day_of_week, slots, is_enabled) VALUES ($1, $2, $3)', [i, slots, enabled]);
-            }
-        }
-    } catch (err) {
-        logger.error('Error initializing database:', err);
-    }
+// Uploads are kept in memory and stored in PostgreSQL, because Render's container
+// disk is wiped on every deploy and restart.
+const imageFileFilter = (allowed) => (req, file, cb) => {
+    const extOk = allowed.test(path.extname(file.originalname).toLowerCase());
+    const mimeOk = allowed.test(file.mimetype);
+    if (extOk && mimeOk) return cb(null, true);
+    cb(new Error('Only image files are allowed.'));
 };
 
-// Only initialize PostgreSQL if not using SQLite
-if (!process.env.DATABASE_URL || !process.env.DATABASE_URL.startsWith('sqlite:')) {
-    initDb();
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 5 * 1024 * 1024, files: 5 },
+    fileFilter: imageFileFilter(/jpeg|jpg|png|webp/)
+});
+
+async function storeFile(kind, file, owner = {}) {
+    const result = await pool.query(
+        `INSERT INTO stored_files (kind, original_name, mime_type, file_size, data, owner_user_id, owner_session_id)
+         VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING id`,
+        [kind, file.originalname, file.mimetype, file.size, file.buffer, owner.userId || null, owner.sessionId || null]
+    );
+    return result.rows[0].id;
 }
+
+function sendStoredFile(res, row) {
+    res.set({
+        'Content-Type': row.mime_type,
+        'Content-Length': row.file_size,
+        'Cache-Control': 'private, max-age=86400',
+        'X-Content-Type-Options': 'nosniff'
+    });
+    res.send(row.data);
+}
+
+// ============================================
+// Helpers
+// ============================================
+const escapeHtml = (value) => String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const generateToken = () => crypto.randomBytes(24).toString('hex');
+
+const baseUrl = (req) => process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
+
+// Log in a user on a fresh session (prevents session fixation).
+const startUserSession = (req, userId) => new Promise((resolve, reject) => {
+    req.session.regenerate((err) => {
+        if (err) return reject(err);
+        req.session.userId = userId;
+        req.session.save((saveErr) => (saveErr ? reject(saveErr) : resolve()));
+    });
+});
+
+// Initialize database: migrations, admin account, availability defaults.
+const initDb = async () => {
+    await runMigrations(pool);
+
+    // The admin password always follows the ADMIN_PASSWORD environment variable,
+    // so rotating it on Render takes effect on the next deploy.
+    const adminPassword = process.env.ADMIN_PASSWORD || 'dev-admin-password';
+    const userCheck = await pool.query('SELECT * FROM users WHERE username = $1', ['admin']);
+    if (userCheck.rows.length === 0) {
+        const hash = bcrypt.hashSync(adminPassword, 10);
+        await pool.query('INSERT INTO users (username, password, role, tos_accepted_at) VALUES ($1, $2, $3, CURRENT_TIMESTAMP)', ['admin', hash, 'admin']);
+        logger.info('Created admin user');
+    } else {
+        const adminUser = userCheck.rows[0];
+        if (adminUser.role !== 'admin') {
+            await pool.query('UPDATE users SET role = $1 WHERE id = $2', ['admin', adminUser.id]);
+        }
+        if (!adminUser.password || !bcrypt.compareSync(adminPassword, adminUser.password)) {
+            await pool.query('UPDATE users SET password = $1 WHERE id = $2', [bcrypt.hashSync(adminPassword, 10), adminUser.id]);
+            logger.info('Admin password updated from ADMIN_PASSWORD');
+        }
+    }
+
+    const availCheck = await pool.query('SELECT COUNT(*) AS count FROM availability_config');
+    if (parseInt(availCheck.rows[0].count, 10) === 0) {
+        const defaultSlots = JSON.stringify(["09:00 AM", "10:00 AM", "11:00 AM", "01:00 PM", "02:00 PM", "03:00 PM", "04:00 PM"]);
+        for (let i = 0; i < 7; i++) {
+            const enabled = (i > 0 && i < 6) ? 1 : 0;
+            await pool.query('INSERT INTO availability_config (day_of_week, slots, is_enabled) VALUES ($1, $2, $3)', [i, enabled ? defaultSlots : '[]', enabled]);
+        }
+    }
+};
 
 // ============================================
 // Email Configuration
 // ============================================
+const emailConfigured = () => Boolean(process.env.EMAIL_HOST);
+
 const transporter = nodemailer.createTransport({
     host: process.env.EMAIL_HOST,
-    port: process.env.EMAIL_PORT,
-    secure: false, // true for 465, false for other ports
+    port: Number(process.env.EMAIL_PORT) || 587,
+    secure: Number(process.env.EMAIL_PORT) === 465,
     auth: {
         user: process.env.EMAIL_USER,
         pass: process.env.EMAIL_PASS
     }
 });
 
-// Helper function to generate confirmation token
-const generateToken = () => {
-    return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
-};
-
+// Returns true if the email was sent, false otherwise. Never throws.
 const sendEmail = async (to, subject, html, retries = 3) => {
-    if (!process.env.EMAIL_HOST) {
+    if (!emailConfigured()) {
         logger.warn('Email not configured (EMAIL_HOST missing). Skipping email.');
-        return;
+        return false;
     }
 
     for (let attempt = 1; attempt <= retries; attempt++) {
@@ -378,18 +270,16 @@ const sendEmail = async (to, subject, html, retries = 3) => {
                 subject,
                 html
             });
-            logger.info(`Email sent to ${to}`);
-            return; // Success
+            return true;
         } catch (error) {
-            logger.error(`Attempt ${attempt} failed to send email to ${to}:`, error);
-            if (attempt === retries) {
-                logger.error(`Failed to send email to ${to} after ${retries} attempts.`);
-            } else {
-                // Wait before retrying (exponential backoff: 1s, 2s, 4s...)
+            logger.error(`Email attempt ${attempt} failed: ${error.message}`);
+            if (attempt < retries) {
                 await new Promise(resolve => setTimeout(resolve, Math.pow(2, attempt) * 500));
             }
         }
     }
+    logger.error(`Failed to send email "${subject}" after ${retries} attempts.`);
+    return false;
 };
 
 // Middleware
@@ -397,117 +287,59 @@ app.use(helmet({
     contentSecurityPolicy: {
         directives: {
             defaultSrc: ["'self'"],
-            scriptSrc: ["'self'", "'unsafe-inline'", "https://js.squareupsandbox.com", "https://js.squareup.com", "https://www.googletagmanager.com", "https://www.google-analytics.com", "https://cdnjs.cloudflare.com", "https://cdn.quilljs.com"],
+            scriptSrc: ["'self'", "'unsafe-inline'", "https://js.squareupsandbox.com", "https://js.squareup.com", "https://*.squarecdn.com", "https://*.googletagmanager.com", "https://cdn.jsdelivr.net"],
             scriptSrcAttr: ["'unsafe-inline'"], // Allow inline onclick handlers
-            styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://use.fontawesome.com", "https://cdnjs.cloudflare.com", "https://cdn.quilljs.com"],
-            imgSrc: ["'self'", "data:", "https://www.google-analytics.com", "https://*.cdninstagram.com", "https://*.fbcdn.net", "https://www.gstatic.com", "https://*.gstatic.com", "https://lh3.googleusercontent.com", "https://*.googleusercontent.com", "https://ui-avatars.com"],
-            connectSrc: ["'self'", "https://www.google-analytics.com", "https://stats.g.doubleclick.net", "https://cdnjs.cloudflare.com", "https://cdn.quilljs.com"],
-            fontSrc: ["'self'", "https://fonts.gstatic.com", "https://use.fontawesome.com", "https://cdnjs.cloudflare.com"],
+            styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://cdn.jsdelivr.net", "https://*.squarecdn.com"],
+            imgSrc: ["'self'", "data:", "https://*.google-analytics.com", "https://*.googletagmanager.com", "https://*.cdninstagram.com", "https://*.fbcdn.net", "https://*.gstatic.com", "https://*.googleusercontent.com", "https://ui-avatars.com"],
+            connectSrc: ["'self'", "https://*.google-analytics.com", "https://*.analytics.google.com", "https://*.googletagmanager.com", "https://stats.g.doubleclick.net", "https://*.squareup.com", "https://*.squareupsandbox.com", "https://*.squarecdn.com"],
+            fontSrc: ["'self'", "https://fonts.gstatic.com", "https://*.squarecdn.com"],
             objectSrc: ["'none'"],
             mediaSrc: ["'self'"],
-            frameSrc: ["'self'", "https://www.instagram.com"],
+            frameSrc: ["'self'", "https://www.instagram.com", "https://calendar.google.com", "https://*.squarecdn.com", "https://*.squareup.com", "https://*.squareupsandbox.com"],
         },
     },
 }));
 
-// HTTPS Redirect in production
-if (process.env.NODE_ENV === 'production') {
+// HTTPS Redirect in production (health checks come from inside the container over plain HTTP)
+if (IS_PRODUCTION) {
     app.use((req, res, next) => {
-        if (req.headers['x-forwarded-proto'] !== 'https') {
-            return res.redirect(`https://${req.headers.host}${req.url}`);
+        if (req.path !== '/health' && req.headers['x-forwarded-proto'] !== 'https') {
+            return res.redirect(301, `https://${req.headers.host}${req.url}`);
         }
         next();
     });
 }
 
-app.use(cors()); // Enable CORS for all routes
-
-// --- Body size diagnostics / limits ---
-// NOTE: Blog publishing can include sizable HTML content. Default to 10mb to avoid 413s.
-// Override via env vars if you want stricter limits in production.
 const JSON_BODY_LIMIT = process.env.JSON_BODY_LIMIT || '10mb';
-const URLENCODED_BODY_LIMIT = process.env.URLENCODED_BODY_LIMIT || '10mb';
+const URLENCODED_BODY_LIMIT = process.env.URLENCODED_BODY_LIMIT || '1mb';
 
-// Log request sizing headers early (before body parsing) for blog endpoints.
-app.use((req, res, next) => {
-    try {
-        if (req.path && req.path.startsWith('/api/blog')) {
-            logger.info('Incoming blog request (pre-parse)', {
-                method: req.method,
-                url: req.originalUrl,
-                contentType: req.headers['content-type'],
-                contentLength: req.headers['content-length'],
-                jsonLimit: JSON_BODY_LIMIT,
-                urlEncodedLimit: URLENCODED_BODY_LIMIT
-            });
-        }
-    } catch (e) {
-        // Never block request flow due to logging issues
-    }
-    next();
-});
-
-app.use(express.json({ limit: JSON_BODY_LIMIT })); // Limit JSON size
+// Keep the raw body so Square webhook signatures can be verified.
+app.use(express.json({
+    limit: JSON_BODY_LIMIT,
+    verify: (req, res, buf) => { if (req.originalUrl === '/api/square/webhook') req.rawBody = buf.toString('utf8'); }
+}));
 app.use(express.urlencoded({ extended: true, limit: URLENCODED_BODY_LIMIT }));
 app.use(cookieParser());
 
-// Handle "request entity too large" from body parsing with structured logs.
-// This confirms whether /api/blog payloads are exceeding JSON_BODY_LIMIT.
 app.use((err, req, res, next) => {
     if (err && (err.type === 'entity.too.large' || err.status === 413)) {
-        logger.warn('PayloadTooLargeError', {
-            method: req.method,
-            url: req.originalUrl,
-            contentType: req.headers['content-type'],
-            contentLength: req.headers['content-length'],
-            jsonLimit: JSON_BODY_LIMIT,
-            urlEncodedLimit: URLENCODED_BODY_LIMIT
-        });
-
-        // Prefer JSON response for API calls.
-        if (req.originalUrl && req.originalUrl.startsWith('/api/')) {
-            return res.status(413).json({
-                error: 'Request entity too large',
-                hint: 'Payload exceeded server JSON/urlencoded body limits',
-                jsonLimit: JSON_BODY_LIMIT,
-                urlEncodedLimit: URLENCODED_BODY_LIMIT
-            });
-        }
+        logger.warn(`Payload too large: ${req.method} ${req.originalUrl}`);
+        return res.status(413).json({ error: 'Request is too large.' });
     }
-
+    if (err && err.type === 'entity.parse.failed') {
+        return res.status(400).json({ error: 'Invalid request body.' });
+    }
     return next(err);
 });
 
-// Determine session database path - SEPARATE from main app DB to avoid conflicts
-// Session store uses its own SQLite file to prevent locking issues
-let sessionDbDir = '.';
-let sessionDbFilename = 'sessions.db';
-
-if (process.env.NODE_ENV === 'production') {
-    sessionDbDir = '/tmp';
-    sessionDbFilename = 'sessions.db';
-    logger.info(`Production: Session DB at /tmp/sessions.db`);
-}
-
-const sessionDbPath = path.join(sessionDbDir, sessionDbFilename);
-
-// Ensure session database directory exists
-if (!fs.existsSync(sessionDbDir)) {
-    logger.info(`Creating session DB directory: ${sessionDbDir}`);
-    fs.mkdirSync(sessionDbDir, { recursive: true });
-}
-
+// Sessions live in PostgreSQL so logins survive deploys and restarts.
 app.use(session({
+    store: new PgSession({ pool, tableName: 'user_sessions', createTableIfMissing: true }),
     secret: process.env.SESSION_SECRET || 'dev-only-insecure-secret',
     resave: false,
     saveUninitialized: false,
-    store: new SQLiteStore({
-        dir: sessionDbDir,
-        db: sessionDbFilename,
-        table: 'sessions'
-    }),
     cookie: {
-        secure: process.env.NODE_ENV === 'production',
+        secure: IS_PRODUCTION,
         httpOnly: true,
         sameSite: 'lax',
         maxAge: 24 * 60 * 60 * 1000 // 24 hours
@@ -521,23 +353,12 @@ configurePassport(app, pool);
 app.use('/auth', authRoutes);
 app.use(authRoutes); // For API routes mounted at root/api level inside authRoutes
 
-// ============================================
-// Ensure authenticated users have session.userId set
-// This enables image persistence across devices
-// ============================================
+// Ensure Passport (Google) users also have session.userId set
 app.use((req, res, next) => {
     if (req.isAuthenticated() && req.user && req.user.id && !req.session.userId) {
         req.session.userId = req.user.id;
-        logger.debug(`Set session.userId = ${req.user.id} for authenticated user`);
     }
     next();
-});
-
-app.get('/api/debug/strategies', (req, res) => {
-    res.json({
-        strategies: passport._strategies ? Object.keys(passport._strategies) : [],
-        passportInitialized: !!passport._strategies
-    });
 });
 
 // User Profile Endpoints
@@ -566,11 +387,11 @@ app.get('/api/user/profile', isAuthenticated, async (req, res) => {
 });
 
 app.put('/api/user/profile', isAuthenticated, async (req, res) => {
+    const { error } = Joi.object({ displayName: Joi.string().trim().min(1).max(100).required() }).validate(req.body, { allowUnknown: true });
+    if (error) return res.status(400).json({ error: 'Please enter a name of up to 100 characters.' });
     try {
         const userId = req.user ? req.user.id : req.session.userId;
-        const { displayName } = req.body;
-
-        await pool.query('UPDATE users SET display_name = $1 WHERE id = $2', [displayName, userId]);
+        await pool.query('UPDATE users SET display_name = $1 WHERE id = $2', [req.body.displayName.trim(), userId]);
         res.json({ success: true });
     } catch (err) {
         logger.error('Profile update error:', err);
@@ -578,59 +399,25 @@ app.put('/api/user/profile', isAuthenticated, async (req, res) => {
     }
 });
 
-/* 
-// Deprecated inline isAuthenticated middleware - imported from middleware/auth.js
-const isAuthenticated = (req, res, next) => {
-    if (req.session.userId) next();
-    else res.status(401).json({ error: 'Unauthorized' });
-}; 
-*/
-
 // Health Check
 app.get('/health', (req, res) => {
-    res.json({ status: 'OK', timestamp: new Date(), env: process.env.NODE_ENV || 'development' });
+    res.json({ status: 'OK', timestamp: new Date() });
 });
 
-// API Endpoints
-
-// Newsletter subscription endpoint
-/**
- * @openapi
- * /api/newsletter:
- *   post:
- *     summary: Subscribe to the newsletter
- *     tags: [Newsletter]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               email:
- *                 type: string
- *                 example: user@example.com
- *     responses:
- *       201:
- *         description: Subscription successful, confirmation email sent
- *       400:
- *         description: Invalid input
- */
+// ============================================
+// Newsletter
+// ============================================
 app.post('/api/newsletter', rateLimit({
     windowMs: 15 * 60 * 1000,
     max: 3,
     message: { error: 'Too many subscription attempts. Please try again later.' }
 }), async (req, res) => {
-    const schema = Joi.object({
-        email: Joi.string().email().required()
-    });
-
-    const { error } = schema.validate(req.body);
+    const { error } = Joi.object({ email: Joi.string().email().max(254).required() }).validate(req.body);
     if (error) {
-        return res.status(400).json({ error: error.details[0].message });
+        return res.status(400).json({ error: 'Please enter a valid email address.' });
     }
 
-    const { email } = req.body;
+    const email = req.body.email.trim().toLowerCase();
 
     try {
         const token = generateToken();
@@ -640,38 +427,34 @@ app.post('/api/newsletter', rateLimit({
             [email, token]
         );
 
-        // Send confirmation email
-        const confirmUrl = `${process.env.BASE_URL || 'http://localhost:3000'}/confirm-newsletter?token=${token}&email=${encodeURIComponent(email)}`;
-
+        const confirmUrl = `${baseUrl(req)}/confirm-newsletter?token=${token}&email=${encodeURIComponent(email)}`;
         const emailHtml = `
             <h3>Confirm Your Newsletter Subscription</h3>
             <p>Hi there!</p>
             <p>Thank you for subscribing to Adria Cross's style tips newsletter. Please confirm your email address by clicking the button below:</p>
             <div style="text-align: center; margin: 2rem 0;">
-                <a href="${confirmUrl}" style="background: linear-gradient(135deg, #d4a574 0%, #c19a5d 100%); color: white; padding: 1rem 2rem; text-decoration: none; border-radius: 8px; font-weight: 600; display: inline-block;">Confirm Subscription</a>
+                <a href="${escapeHtml(confirmUrl)}" style="background: #8a6a2f; color: white; padding: 1rem 2rem; text-decoration: none; border-radius: 8px; font-weight: 600; display: inline-block;">Confirm Subscription</a>
             </div>
             <p>If you didn't request this subscription, you can safely ignore this email.</p>
             <p>Best,<br>Adria Cross</p>
         `;
 
-        await sendEmail(email, 'Please Confirm Your Newsletter Subscription', emailHtml);
+        const sent = await sendEmail(email, 'Please Confirm Your Newsletter Subscription', emailHtml);
+        if (!sent) {
+            return res.status(503).json({ error: "We couldn't send the confirmation email right now. Please try again later." });
+        }
 
-        res.status(201).json({
-            success: true,
-            message: 'Please check your email to confirm your subscription.'
-        });
-
+        res.status(201).json({ success: true, message: 'Please check your email to confirm your subscription.' });
     } catch (err) {
         logger.error('Newsletter subscription error:', err);
         res.status(500).json({ error: 'Failed to subscribe. Please try again.' });
     }
 });
 
-// Newsletter confirmation endpoint
 app.get('/confirm-newsletter', async (req, res) => {
     const { token, email } = req.query;
 
-    if (!token || !email) {
+    if (typeof token !== 'string' || typeof email !== 'string') {
         return res.status(400).send('Invalid confirmation link.');
     }
 
@@ -685,169 +468,211 @@ app.get('/confirm-newsletter', async (req, res) => {
             return res.status(400).send('Invalid or expired confirmation link.');
         }
 
-        // Send welcome email
         const welcomeHtml = `
             <h3>Welcome to the Adria Cross Newsletter!</h3>
             <p>Hi there,</p>
-            <p>You're now subscribed! Get ready for exclusive wardrobe tips, seasonal trends, and special offers delivered straight to your inbox.</p>
-            <p>Here's what to expect:</p>
-            <ul>
-                <li>✨ Weekly style tips and inspiration</li>
-                <li>👗 Seasonal wardrobe guides</li>
-                <li>🎨 Color trend alerts</li>
-                <li>🎁 Exclusive offers for subscribers</li>
-            </ul>
+            <p>You're now subscribed! Get ready for wardrobe tips, seasonal trends, and special offers delivered straight to your inbox.</p>
             <p>Can't wait to help you transform your wardrobe!</p>
             <p>Best,<br>Adria Cross</p>
         `;
 
-        await sendEmail(email, 'Welcome to Adria Cross Newsletter!', welcomeHtml);
+        sendEmail(email, 'Welcome to Adria Cross Newsletter!', welcomeHtml);
+        sendEmail(ADMIN_EMAIL, 'New Newsletter Subscriber!', `<h3>New Subscriber</h3><p><strong>Email:</strong> ${escapeHtml(email)}</p>`);
 
-        // Notify Adria
-        sendEmail(process.env.ADMIN_EMAIL || 'adria@adriacrossedit.com', 'New Newsletter Subscriber!', `<h3>New Subscriber</h3><p><strong>Email:</strong> ${email}</p>`).catch(err => logger.error('Admin notification failed', err));
-
-        // Redirect to homepage with success message
         res.redirect('/index.html?newsletter=confirmed');
-
     } catch (err) {
-        console.error('Newsletter confirmation error:', err);
+        logger.error('Newsletter confirmation error:', err);
         res.status(500).send('Confirmation failed. Please try again.');
     }
 });
 
-/**
- * @openapi
- * /api/appointments:
- *   post:
- *     summary: Request a new styling appointment
- *     tags: [Appointments]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             required: [name, email, date, time]
- *             properties:
- *               name: { type: string }
- *               email: { type: string, format: email }
- *               date: { type: string, format: date }
- *               time: { type: string }
- *               service: { type: string }
- *               message: { type: string }
- *     responses:
- *       201:
- *         description: Appointment requested successfully
- *       400:
- *         description: Invalid input or slot already booked
- */
+// ============================================
+// Appointments & Intake (public forms)
+// ============================================
+const BOOKING_SERVICES = {
+    'consultation': 'Free 15-Minute Consultation',
+    'closet-edit': 'The Closet Edit',
+    'wardrobe-overhaul': 'Complete Wardrobe Overhaul',
+    'one-event': 'One-Event Styling',
+    'color-analysis': 'Color Analysis',
+    'luxe-shopping': 'Personal Shopping Experience',
+    'other': 'General Inquiry'
+};
+const serviceLabel = (service) => BOOKING_SERVICES[service] || service || 'Appointment';
+
 app.post('/api/appointments', appointmentLimiter, async (req, res) => {
     const schema = Joi.object({
-        name: Joi.string().min(2).max(100).required(),
-        email: Joi.string().email().required(),
+        name: Joi.string().trim().min(2).max(100).required(),
+        email: Joi.string().email().max(254).required(),
         date: Joi.string().pattern(/^\d{4}-\d{2}-\d{2}$/).required(),
-        time: Joi.string().required(),
-        service: Joi.string().allow(''),
-        message: Joi.string().allow('')
+        // Empty time = "any time" (only for requests outside the open calendar)
+        time: Joi.string().trim().max(20).allow('').default(''),
+        service: Joi.string().valid(...Object.keys(BOOKING_SERVICES), '').default(''),
+        message: Joi.string().max(2000).allow('').default('')
     });
 
-    const { error } = schema.validate(req.body);
+    const { error, value } = schema.validate(req.body);
     if (error) {
         return res.status(400).json({ error: error.details[0].message });
     }
 
-    const { name, email, date, time, service, message } = req.body;
+    const { name, email, date, service, message } = value;
+    const time = value.time || 'Any time';
 
     try {
-        // Only check for duplicate bookings for actual appointments, not general inquiries
+        // A time Adria opened (and still free) is a booking request. Any other date or
+        // time can still be requested, as long as the visitor explains in a message;
+        // it is saved with status 'requested' so Adria can tell the two apart.
+        let status = 'pending';
         if (service !== 'other') {
-            const existing = await pool.query('SELECT id FROM appointments WHERE date = $1 AND time = $2 AND status != $3', [date, time, 'cancelled']);
-            if (existing.rows.length > 0) return res.status(400).json({ error: 'Already booked.' });
+            const openSlots = await getAvailableSlotsForDate(date);
+            if (!openSlots.includes(time)) {
+                const today = new Date().toISOString().slice(0, 10);
+                if (date <= today) {
+                    return res.status(400).json({ error: 'Please choose a date after today.' });
+                }
+                if (message.trim().length < 10) {
+                    return res.status(409).json({
+                        error: "That date or time isn't open on the calendar. You can still request it: add a short message (for example, which times work for you) and send it again.",
+                        code: 'message_required'
+                    });
+                }
+                status = 'requested';
+            }
         }
 
-        await pool.query('INSERT INTO appointments (name, email, date, time, service, message) VALUES ($1, $2, $3, $4, $5, $6)', [name, email, date, time, service, message]);
+        await pool.query('INSERT INTO appointments (name, email, date, time, service, message, status) VALUES ($1, $2, $3, $4, $5, $6, $7)', [name, email, date, time, service, message, status]);
 
-        // Send Confirmation Emails
-        let adminHtml, userHtml, emailSubject;
+        const n = escapeHtml(name), e = escapeHtml(email), m = escapeHtml(message).replace(/\n/g, '<br>');
+        const s = escapeHtml(serviceLabel(service)), d = escapeHtml(date), t = escapeHtml(time);
+        let adminHtml, userHtml, emailSubject, adminSubject;
 
         if (service === 'other') {
-            adminHtml = `<h3>New General Inquiry</h3><p><strong>Name:</strong> ${name}</p><p><strong>Email:</strong> ${email}</p><p><strong>Message:</strong> ${message}</p>`;
-            userHtml = `<h3>Inquiry Received</h3><p>Hi ${name},</p><p>Thanks for reaching out! I've received your inquiry and will be in contact soon.</p><p>Best,<br>Adria Cross</p>`;
+            adminHtml = `<h3>New General Inquiry</h3><p><strong>Name:</strong> ${n}</p><p><strong>Email:</strong> ${e}</p><p><strong>Message:</strong> ${m}</p>`;
+            userHtml = `<h3>Inquiry Received</h3><p>Hi ${n},</p><p>Thanks for reaching out! I've received your inquiry and will be in contact soon.</p><p>Best,<br>Adria Cross</p>`;
             emailSubject = 'Inquiry Received - Adria Cross';
+            adminSubject = 'New Inquiry';
         } else {
-            adminHtml = `<h3>New Appointment Request</h3><p><strong>Name:</strong> ${name}</p><p><strong>Email:</strong> ${email}</p><p><strong>Date:</strong> ${date} at ${time}</p><p><strong>Service:</strong> ${service}</p><p><strong>Message:</strong> ${message}</p>`;
-            userHtml = `<h3>Appointment Request Received</h3><p>Hi ${name},</p><p>Thanks for requesting an appointment for <strong>${service}</strong> on ${date} at ${time}.</p><p>I will review your request and get back to you shortly to confirm.</p><p>Best,<br>Adria Cross</p>`;
+            adminHtml = `<h3>New Appointment Request</h3><p><strong>Name:</strong> ${n}</p><p><strong>Email:</strong> ${e}</p><p><strong>Date:</strong> ${d} at ${t}</p><p><strong>Service:</strong> ${s}</p><p><strong>Message:</strong> ${m}</p>`;
+            userHtml = `<h3>Appointment Request Received</h3><p>Hi ${n},</p><p>Thanks for requesting <strong>${s}</strong> on ${d} at ${t}.</p><p>I will review your request and get back to you shortly to confirm.</p><p>Best,<br>Adria Cross</p>`;
             emailSubject = 'Appointment Request Received - Adria Cross';
+            adminSubject = `New Booking Request - ${date}`;
+            if (status === 'requested') {
+                adminHtml = `<h3>New Date Request (not on your calendar)</h3>${adminHtml.replace('<h3>New Appointment Request</h3>', '')}<p>This date/time wasn't open online. Confirm it, propose other times, or decline in the admin panel.</p>`;
+                userHtml = `<h3>Request Received</h3><p>Hi ${n},</p><p>Thanks for asking about <strong>${s}</strong> on ${d} (${t}). That time isn't on my open calendar yet, so I'll check my schedule and reply by email to confirm or suggest other times.</p><p>Best,<br>Adria Cross</p>`;
+                adminSubject = `Date Request (not on calendar) - ${date}`;
+            }
         }
 
-        // Fire and forget email sending
-        Promise.all([
-            sendEmail('adria@adriacrossedit.com', service === 'other' ? `New Inquiry: ${name}` : `New Booking: ${name} - ${date}`, adminHtml),
-            sendEmail(email, emailSubject, userHtml)
-        ]).catch(err => logger.error('Email sending failed', err));
+        sendEmail(ADMIN_EMAIL, adminSubject, adminHtml);
+        const confirmationSent = await sendEmail(email, emailSubject, userHtml);
 
-        res.status(201).json({ message: 'Success! Confirmation email sent.' });
+        const what = service === 'other' ? 'Your message was sent'
+            : status === 'requested' ? "Your request was sent! That time isn't on Adria's open calendar, so she'll check her schedule and reply"
+                : 'Your appointment request was received';
+        if (status === 'requested') {
+            return res.status(201).json({
+                status,
+                message: confirmationSent
+                    ? `${what}. A copy of your request is on its way to ${email}.`
+                    : `${what} by email.`
+            });
+        }
+        res.status(201).json({
+            status,
+            message: confirmationSent
+                ? `${what}! A confirmation email is on its way to ${email}.`
+                : `${what}! Adria will follow up by email to confirm.`
+        });
     } catch (err) {
         logger.error('Appointment Error:', err);
-        res.status(500).json({ error: 'Internal Server Error' });
+        res.status(500).json({ error: 'Something went wrong. Please try again or email adria@adriacrossedit.com.' });
     }
 });
 
-app.post('/api/intake', upload.array('photos', 5), async (req, res) => {
+app.post('/api/intake', intakeLimiter, (req, res, next) => {
+    upload.array('photos', 5)(req, res, (err) => {
+        if (err) {
+            const msg = err.code === 'LIMIT_FILE_SIZE' ? 'Each photo must be 5MB or smaller.'
+                : err.code === 'LIMIT_FILE_COUNT' || err.code === 'LIMIT_UNEXPECTED_FILE' ? 'Please upload at most 5 photos.'
+                    : err.message;
+            return res.status(400).json({ error: msg });
+        }
+        next();
+    });
+}, async (req, res) => {
     try {
         const { form_type, name, email, ...formData } = req.body;
-        if (!name || !email || !form_type) {
-            return res.status(400).json({ error: 'Name, email, and form type are required.' });
+        const { error } = Joi.object({
+            form_type: Joi.string().pattern(/^[a-z0-9-]{1,50}$/).required(),
+            name: Joi.string().trim().min(1).max(100).required(),
+            email: Joi.string().email().max(254).required()
+        }).validate({ form_type, name, email });
+        if (error) {
+            return res.status(400).json({ error: 'Name, a valid email, and form type are required.' });
         }
-        const filenames = req.files ? req.files.map(f => f.filename) : [];
-        await pool.query('INSERT INTO intake_submissions (form_type, name, email, data, files) VALUES ($1, $2, $3, $4, $5)', [form_type, name, email, JSON.stringify(formData), JSON.stringify(filenames)]);
+        // The Color Analysis profile needs photos to work from.
+        if (form_type === 'color-analysis' && !(req.files || []).length) {
+            return res.status(400).json({ error: 'Please add at least one photo (up to 5).' });
+        }
+        const fileIds = [];
+        for (const file of req.files || []) {
+            fileIds.push(await storeFile('intake', file));
+        }
+        await pool.query('INSERT INTO intake_submissions (form_type, name, email, data, files) VALUES ($1, $2, $3, $4, $5)', [form_type, name, email, JSON.stringify(formData), JSON.stringify(fileIds)]);
 
-        // Send Notification Emails
-        const adminHtml = `<h3>New Intake Form Submission</h3><p><strong>Type:</strong> ${form_type}</p><p><strong>Name:</strong> ${name}</p><p><strong>Email:</strong> ${email}</p><p>See admin panel for full details.</p>`;
-        const userHtml = `<h3>Profile Received</h3><p>Hi ${name},</p><p>Thank you for submitting your style profile. I have received your information and photos.</p><p>I'll be in touch soon!</p><p>Best,<br>Adria Cross</p>`;
+        const n = escapeHtml(name);
+        const adminHtml = `<h3>New Intake Form Submission</h3><p><strong>Type:</strong> ${escapeHtml(form_type)}</p><p><strong>Name:</strong> ${n}</p><p><strong>Email:</strong> ${escapeHtml(email)}</p><p>Photos: ${fileIds.length}</p><p>See the admin panel for full details.</p>`;
+        const userHtml = `<h3>Profile Received</h3><p>Hi ${n},</p><p>Thank you for submitting your style profile. I have received your information${fileIds.length ? ' and photos' : ''}.</p><p>I'll be in touch soon!</p><p>Best,<br>Adria Cross</p>`;
 
-        Promise.all([
-            sendEmail(process.env.ADMIN_EMAIL || 'adria@adriacrossedit.com', `New Intake: ${name} (${form_type})`, adminHtml),
-            sendEmail(email, 'Style Profile Received - Adria Cross', userHtml)
-        ]).catch(err => console.error('Email sending failed', err));
+        sendEmail(ADMIN_EMAIL, `New Intake: ${name}`, adminHtml);
+        const sent = await sendEmail(email, 'Style Profile Received - Adria Cross', userHtml);
 
-        res.status(201).json({ message: 'Success! Confirmation email sent.' });
-    } catch (err) { res.status(500).json({ error: 'DB Error' }); }
+        res.status(201).json({
+            message: sent
+                ? 'Profile submitted! A confirmation email is on its way.'
+                : 'Profile submitted! Adria will be in touch soon.'
+        });
+    } catch (err) {
+        logger.error('Intake submission error:', err);
+        res.status(500).json({ error: 'Something went wrong saving your profile. Please try again.' });
+    }
 });
 
-app.post('/api/login', loginLimiter, async (req, res) => {
-    const schema = Joi.object({
-        username: Joi.string().required(),
-        password: Joi.string().required()
-    });
+// Intake photos are private client photos: admin only.
+app.get('/api/intake/photo/:id', requireAdmin, async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) return res.status(404).end();
+    const result = await pool.query("SELECT mime_type, file_size, data FROM stored_files WHERE id = $1 AND kind = 'intake'", [req.params.id]);
+    if (!result.rows[0]) return res.status(404).end();
+    sendStoredFile(res, result.rows[0]);
+});
 
-    const { error } = schema.validate(req.body);
+// ============================================
+// Accounts
+// ============================================
+app.post('/api/login', loginLimiter, async (req, res) => {
+    const { error } = Joi.object({
+        username: Joi.string().max(254).required(),
+        password: Joi.string().max(200).required()
+    }).validate(req.body);
     if (error) {
-        return res.status(400).json({ error: error.details[0].message });
+        return res.status(400).json({ error: 'Please enter your username or email and password.' });
     }
 
     try {
         const { username, password } = req.body;
-        logger.info(`Login attempt for username: ${username}`);
+        const result = await pool.query('SELECT id, password, role FROM users WHERE username = $1 OR email = $2', [username, username.toLowerCase()]);
+        const user = result.rows[0];
 
-        const user = await pool.query('SELECT * FROM users WHERE username = $1 OR email = $1', [username]);
-        logger.info(`User query result: ${user.rows.length} rows found`);
-
-        if (user.rows[0]) {
-            logger.info(`Found user: id=${user.rows[0].id}, username=${user.rows[0].username}, role=${user.rows[0].role}, hasPassword=${!!user.rows[0].password}`);
-            const passwordMatch = bcrypt.compareSync(password, user.rows[0].password);
-            logger.info(`Password match: ${passwordMatch}`);
-
-            if (passwordMatch) {
-                req.session.userId = user.rows[0].id;
-                res.json({ success: true });
-            } else {
-                res.status(401).json({ error: 'Invalid username or password' });
-            }
-        } else {
-            logger.info('No user found with that username/email');
-            res.status(401).json({ error: 'Invalid username or password' });
+        if (user && !user.password) {
+            return res.status(401).json({ error: 'This account uses Google sign-in. Please continue with Google.' });
         }
+        if (!user || !bcrypt.compareSync(password, user.password)) {
+            return res.status(401).json({ error: 'Invalid username or password' });
+        }
+
+        await startUserSession(req, user.id);
+        res.json({ success: true, role: user.role });
     } catch (err) {
         logger.error('Login error:', err);
         res.status(500).json({ error: 'Server error.' });
@@ -855,15 +680,17 @@ app.post('/api/login', loginLimiter, async (req, res) => {
 });
 
 app.post('/api/register', rateLimit({
-    windowMs: 60 * 60 * 1000, // 1 hour
-    max: 5, // 5 signups per hour per IP
+    windowMs: 60 * 60 * 1000,
+    max: 5,
     message: { error: 'Too many accounts created from this IP. Please try again later.' }
 }), async (req, res) => {
     const schema = Joi.object({
-        username: Joi.string().min(3).max(30).required(),
-        email: Joi.string().email().required(),
-        password: Joi.string().min(6).required(),
-        displayName: Joi.string().allow(''),
+        username: Joi.string().pattern(/^[A-Za-z0-9_.-]{3,30}$/).required()
+            .messages({ 'string.pattern.base': 'Username must be 3-30 letters, numbers, dots, dashes or underscores.' }),
+        email: Joi.string().email().max(254).required(),
+        password: Joi.string().min(8).max(200).required()
+            .messages({ 'string.min': 'Password must be at least 8 characters.' }),
+        displayName: Joi.string().max(100).allow(''),
         tosAcceptedAt: Joi.string().isoDate().required()
     });
 
@@ -873,9 +700,9 @@ app.post('/api/register', rateLimit({
     }
 
     try {
-        const { username, email, password, displayName, tosAcceptedAt } = req.body;
+        const { username, password, displayName, tosAcceptedAt } = req.body;
+        const email = req.body.email.trim().toLowerCase();
 
-        // Check if user exists
         const existing = await pool.query('SELECT id FROM users WHERE username = $1 OR email = $2', [username, email]);
         if (existing.rows.length > 0) {
             return res.status(400).json({ error: 'Username or email already exists.' });
@@ -887,9 +714,7 @@ app.post('/api/register', rateLimit({
             [username, email, hash, displayName || username, 'client', 'local', tosAcceptedAt]
         );
 
-        const userId = result.rows[0].id;
-        req.session.userId = userId; // Auto-login after registration
-
+        await startUserSession(req, result.rows[0].id);
         res.status(201).json({ success: true, message: 'Account created successfully.' });
     } catch (err) {
         logger.error('Registration error:', err);
@@ -897,140 +722,60 @@ app.post('/api/register', rateLimit({
     }
 });
 
-app.post('/api/logout', (req, res) => { req.session.destroy(); res.json({ success: true }); });
-
-/**
- * @openapi
- * /api/auth/accept-tos:
- *   post:
- *     summary: Accept TOS for pending OAuth user
- *     tags: [Authentication]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               tosAcceptedAt:
- *                 type: string
- *                 format: date-time
- *     responses:
- *       200:
- *         description: TOS accepted successfully
- *       400:
- *         description: No pending registration
- *       401:
- *         description: Not authenticated
- */
-app.post('/api/auth/accept-tos', async (req, res) => {
-    const schema = Joi.object({
-        tosAcceptedAt: Joi.string().isoDate().required()
+app.post('/api/logout', (req, res) => {
+    const finish = () => req.session.destroy(() => {
+        res.clearCookie('connect.sid');
+        res.json({ success: true });
     });
+    if (req.logout) req.logout(finish); else finish();
+});
 
-    const { error } = schema.validate(req.body);
+app.post('/api/auth/accept-tos', async (req, res) => {
+    const { error } = Joi.object({ tosAcceptedAt: Joi.string().isoDate().required() }).validate(req.body);
     if (error) {
         return res.status(400).json({ error: error.details[0].message });
     }
 
     try {
-        // Check for pending OAuth user in session
-        if (!req.session || !req.session.pendingOAuthUser) {
+        const pendingUser = req.session && req.session.pendingOAuthUser;
+        if (!pendingUser || !req.user || req.user.id !== pendingUser.id) {
             return res.status(400).json({ error: 'No pending registration found' });
         }
 
-        const { tosAcceptedAt } = req.body;
-        const pendingUser = req.session.pendingOAuthUser;
-
-        // Update user with TOS acceptance timestamp
-        await pool.query(
-            'UPDATE users SET tos_accepted_at = $1 WHERE id = $2',
-            [tosAcceptedAt, pendingUser.id]
-        );
-
-        // Clear pending user from session
+        await pool.query('UPDATE users SET tos_accepted_at = $1 WHERE id = $2', [req.body.tosAcceptedAt, pendingUser.id]);
         delete req.session.pendingOAuthUser;
 
-        // User is now fully authenticated
         const returnTo = req.session.returnTo || '/member-portal.html';
         delete req.session.returnTo;
 
-        res.json({
-            success: true,
-            redirect: returnTo
-        });
+        res.json({ success: true, redirect: returnTo });
     } catch (err) {
         logger.error('TOS acceptance error:', err);
         res.status(500).json({ error: 'Failed to accept Terms of Service' });
     }
 });
 
-/**
- * @openapi
- * /api/check-email-exists:
- *   post:
- *     summary: Check if an email is already registered
- *     tags: [Authentication]
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *             properties:
- *               email:
- *                 type: string
- *                 format: email
- *     responses:
- *       200:
- *         description: Email check result
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 exists:
- *                   type: boolean
- *                 provider:
- *                   type: string
- *                   nullable: true
- */
-app.post('/api/check-email-exists', async (req, res) => {
-    const schema = Joi.object({
-        email: Joi.string().email().required()
-    });
-
-    const { error } = schema.validate(req.body);
+// Used by the purchase flow to decide between "log in" and "create account".
+app.post('/api/check-email-exists', lookupLimiter, async (req, res) => {
+    const { error } = Joi.object({ email: Joi.string().email().required() }).validate(req.body);
     if (error) {
         return res.status(400).json({ error: error.details[0].message });
     }
 
     try {
-        const { email } = req.body;
-
-        // Check if user exists with this email
-        const result = await pool.query(
-            'SELECT id, username, provider FROM users WHERE email = $1',
-            [email.toLowerCase()]
-        );
-
+        const result = await pool.query('SELECT provider FROM users WHERE email = $1', [req.body.email.toLowerCase()]);
         const exists = result.rows.length > 0;
-
-        res.json({
-            exists: exists,
-            provider: exists ? result.rows[0].provider : null
-        });
+        res.json({ exists, provider: exists ? result.rows[0].provider : null });
     } catch (err) {
         logger.error('Email check error:', err);
         res.status(500).json({ error: 'Failed to check email' });
     }
 });
 
-app.get('/api/appointments', isAuthenticated, async (req, res) => {
+app.get('/api/appointments', requireAdmin, async (req, res) => {
     const data = await pool.query('SELECT * FROM appointments ORDER BY created_at DESC');
     res.json(data.rows);
 });
-
 // Helper function to get the next 30-minute slot
 function getNextTimeSlot(timeStr, minutesOffset = 30) {
     // Parse time string like "9:00 AM" into minutes
@@ -1059,39 +804,12 @@ function getNextTimeSlot(timeStr, minutesOffset = 30) {
     return `${newHours}:${minutes.toString().padStart(2, '0')} ${newPeriod}`;
 }
 
-// Helper function to get all slots in the same session (morning 8-12 or afternoon 1-4)
-function getSessionSlots(timeStr) {
-    // Parse time to determine if it's morning or afternoon
-    const match = timeStr.match(/(\d+):(\d+)\s+(AM|PM)/i);
-    if (!match) return [];
-
-    let hours = parseInt(match[1]);
-    const period = match[3].toUpperCase();
-
-    // Convert to 24-hour format
-    if (period === 'PM' && hours !== 12) hours += 12;
-    if (period === 'AM' && hours === 12) hours = 0;
-
-    // Determine which session this time falls into
-    let isMorning = false;
-    if ((hours >= 8 && hours < 12) || (period === 'AM' && hours >= 8)) {
-        isMorning = true;
-    } else if ((hours >= 13 && hours < 16) || (period === 'PM' && hours >= 1 && hours < 4)) {
-        isMorning = false;
-    }
-
-    // Common time slots for sessions
-    const morningSlots = ['8:00 AM', '8:30 AM', '9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM', '11:00 AM', '11:30 AM'];
-    const afternoonSlots = ['1:00 PM', '1:30 PM', '2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM'];
-
-    return isMorning ? morningSlots : afternoonSlots;
-}
-
 // Helper function to determine all blocked times based on existing appointments
 async function getBlockedTimes(date, pool) {
     const booked = await pool.query(
-        'SELECT time, service FROM appointments WHERE date = $1 AND status != $2',
-        [date, 'cancelled']
+        // Declined/cancelled bookings free their slot; date requests only block once confirmed.
+        "SELECT time, service FROM appointments WHERE date = $1 AND status NOT IN ('cancelled', 'declined', 'requested')",
+        [date]
     );
 
     const blockedTimes = new Set();
@@ -1106,7 +824,9 @@ async function getBlockedTimes(date, pool) {
         'color-analysis': 'all-day',  // In person color analysis: all day
         'color-analysis-in-person': 'all-day',
         'lux-shopping-experience': 'all-day',  // Lux shopping: all day
-        'lux-shopping': 'all-day'
+        'lux-shopping': 'all-day',
+        'luxe-shopping': 'all-day',  // value sent by the booking form
+        'wardrobe-overhaul': 'all-day'
     };
 
     // Process each booked appointment
@@ -1158,36 +878,65 @@ async function getBlockedTimes(date, pool) {
     return blockedTimes;
 }
 
-app.get('/api/available-slots', async (req, res) => {
-    const { date } = req.query;
-    if (!date) return res.json([]);
+const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-    // Check for override (now the ONLY source of truth)
-    const override = await pool.query('SELECT * FROM availability_overrides WHERE date = $1', [date]);
+async function getAvailableSlotsForDate(date) {
+    if (!DATE_RE.test(date)) return [];
+    // Past dates (and today) can't be booked online.
+    const today = new Date().toISOString().slice(0, 10);
+    if (date <= today) return [];
+
+    // Dates Adria opened in the admin calendar are the only bookable dates.
+    const override = await pool.query('SELECT slots, is_enabled FROM availability_overrides WHERE date = $1', [date]);
+    const row = override.rows[0];
+    if (!row || Number(row.is_enabled) !== 1) return [];
+
     let allSlots = [];
-    let isEnabled = false; // Default to unavailable
-
-    if (override.rows[0]) {
-        allSlots = JSON.parse(override.rows[0].slots);
-        isEnabled = override.rows[0].is_enabled === 1;
-    }
-
-    if (!isEnabled) return res.json([]);
-
-    // Get all blocked times (including time blocking logic)
+    try { allSlots = JSON.parse(row.slots); } catch { allSlots = []; }
     const blockedTimes = await getBlockedTimes(date, pool);
+    return allSlots.filter(s => !blockedTimes.has(s));
+}
 
-    // Filter out blocked times
-    res.json(allSlots.filter(s => !blockedTimes.has(s)));
+app.get('/api/available-slots', async (req, res) => {
+    try {
+        res.json(await getAvailableSlotsForDate(String(req.query.date || '')));
+    } catch (err) {
+        logger.error('Available slots error:', err);
+        res.status(500).json({ error: 'Could not load times.' });
+    }
 });
 
-app.get('/api/availability-overrides', isAuthenticated, async (req, res) => {
+// Dates in the next 60 days that still have open slots (for "next available" on the booking form).
+app.get('/api/available-dates', async (req, res) => {
+    try {
+        const today = new Date().toISOString().slice(0, 10);
+        const until = new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+        const overrides = await pool.query(
+            'SELECT date FROM availability_overrides WHERE is_enabled = 1 AND date > $1 AND date <= $2 ORDER BY date ASC',
+            [today, until]
+        );
+        const result = [];
+        for (const { date } of overrides.rows) {
+            const slots = await getAvailableSlotsForDate(date);
+            if (slots.length) result.push({ date, slots });
+        }
+        res.json(result);
+    } catch (err) {
+        logger.error('Available dates error:', err);
+        res.status(500).json({ error: 'Could not load dates.' });
+    }
+});
+
+app.get('/api/availability-overrides', requireAdmin, async (req, res) => {
     const data = await pool.query('SELECT * FROM availability_overrides');
     res.json(data.rows.map(r => ({ ...r, slots: JSON.parse(r.slots) })));
 });
 
-app.post('/api/availability-overrides', isAuthenticated, async (req, res) => {
+app.post('/api/availability-overrides', requireAdmin, async (req, res) => {
     const { date, slots, is_enabled } = req.body;
+    if (!DATE_RE.test(String(date)) || !Array.isArray(slots) || !slots.every(s => typeof s === 'string' && s.length <= 20)) {
+        return res.status(400).json({ error: 'Invalid date or time slots.' });
+    }
     await pool.query(
         'INSERT INTO availability_overrides (date, slots, is_enabled) VALUES ($1, $2, $3) ON CONFLICT (date) DO UPDATE SET slots = $2, is_enabled = $3',
         [date, JSON.stringify(slots), is_enabled ? 1 : 0]
@@ -1195,78 +944,73 @@ app.post('/api/availability-overrides', isAuthenticated, async (req, res) => {
     res.json({ success: true });
 });
 
-app.delete('/api/availability-overrides/:date', isAuthenticated, async (req, res) => {
+app.delete('/api/availability-overrides/:date', requireAdmin, async (req, res) => {
     await pool.query('DELETE FROM availability_overrides WHERE date = $1', [req.params.date]);
     res.json({ success: true });
 });
 
-app.get('/api/availability', isAuthenticated, async (req, res) => {
+app.get('/api/availability', requireAdmin, async (req, res) => {
     const data = await pool.query('SELECT * FROM availability_config ORDER BY day_of_week ASC');
     res.json(data.rows.map(c => ({ ...c, slots: JSON.parse(c.slots) })));
 });
 
-app.post('/api/availability', isAuthenticated, async (req, res) => {
+app.post('/api/availability', requireAdmin, async (req, res) => {
     const { day_of_week, slots, is_enabled } = req.body;
+    if (!Number.isInteger(day_of_week) || day_of_week < 0 || day_of_week > 6 || !Array.isArray(slots)) {
+        return res.status(400).json({ error: 'Invalid availability settings.' });
+    }
     await pool.query('UPDATE availability_config SET slots = $1, is_enabled = $2 WHERE day_of_week = $3', [JSON.stringify(slots), is_enabled ? 1 : 0, day_of_week]);
     res.json({ success: true });
 });
 
-app.get('/api/intake', isAuthenticated, async (req, res) => {
+app.get('/api/intake', requireAdmin, async (req, res) => {
     const data = await pool.query('SELECT * FROM intake_submissions ORDER BY created_at DESC');
     res.json(data.rows);
 });
 
-app.patch('/api/appointments/:id', isAuthenticated, async (req, res) => {
-    await pool.query('UPDATE appointments SET status = $1 WHERE id = $2', [req.body.status, req.params.id]);
+const APPOINTMENT_STATUSES = ['pending', 'requested', 'confirmed', 'completed', 'cancelled', 'declined', 'proposed'];
+
+app.patch('/api/appointments/:id', requireAdmin, async (req, res) => {
+    if (!APPOINTMENT_STATUSES.includes(req.body.status)) {
+        return res.status(400).json({ error: 'Invalid status.' });
+    }
+    const result = await pool.query('UPDATE appointments SET status = $1 WHERE id = $2 RETURNING id', [req.body.status, req.params.id]);
+    if (!result.rows.length) return res.status(404).json({ error: 'Appointment not found.' });
     res.json({ success: true });
 });
 
-app.post('/api/appointments/:id/decline', isAuthenticated, async (req, res) => {
-    const { reason } = req.body;
-    if (!reason || reason.trim().length === 0) {
+app.post('/api/appointments/:id/decline', requireAdmin, async (req, res) => {
+    const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+    if (!reason) {
         return res.status(400).json({ error: 'Decline reason is required.' });
+    }
+    if (!emailConfigured()) {
+        return res.status(503).json({ error: 'Email is not configured, so the client cannot be notified. The appointment was not changed.' });
     }
 
     try {
-        // Get appointment details
         const appointmentResult = await pool.query('SELECT * FROM appointments WHERE id = $1', [req.params.id]);
         if (appointmentResult.rows.length === 0) {
             return res.status(404).json({ error: 'Appointment not found.' });
         }
-
         const appointment = appointmentResult.rows[0];
 
-        // Update appointment status to declined
-        await pool.query('UPDATE appointments SET status = $1 WHERE id = $2', ['declined', req.params.id]);
-
-        // Send decline email to client
-        const clientEmail = appointment.email;
-        const clientName = appointment.name;
         const declineHtml = `
             <h3>Appointment Declined</h3>
-            <p>Hi ${clientName},</p>
-            <p>Unfortunately, I need to decline your appointment request for <strong>${appointment.service}</strong> on ${appointment.date} at ${appointment.time}.</p>
+            <p>Hi ${escapeHtml(appointment.name)},</p>
+            <p>Unfortunately, I need to decline your appointment request for <strong>${escapeHtml(serviceLabel(appointment.service))}</strong> on ${escapeHtml(appointment.date)} at ${escapeHtml(appointment.time)}.</p>
             <p><strong>Reason:</strong></p>
-            <p>${reason.replace(/\n/g, '<br>')}</p>
+            <p>${escapeHtml(reason).replace(/\n/g, '<br>')}</p>
             <p>Please feel free to contact me if you'd like to discuss alternative times or have any questions.</p>
             <p>Best,<br>Adria Cross</p>
         `;
 
-        // Send decline email to client (await and handle errors)
-        if (!process.env.EMAIL_HOST) {
-            logger.warn('EMAIL_HOST not configured - decline email will not be sent');
-            return res.status(500).json({ error: 'Email not configured. Please contact administrator.' });
+        const sent = await sendEmail(appointment.email, 'Appointment Declined - Adria Cross', declineHtml);
+        if (!sent) {
+            return res.status(502).json({ error: 'The decline email could not be sent, so the appointment was not changed. Please try again.' });
         }
 
-        try {
-            await sendEmail(clientEmail, 'Appointment Declined - Adria Cross', declineHtml);
-            logger.info(`Decline email sent to ${clientEmail}`);
-        } catch (emailErr) {
-            logger.error('Failed to send decline email:', emailErr);
-            // Return error so admin knows email wasn't sent
-            return res.status(500).json({ error: 'Failed to send decline email. Please try again.' });
-        }
-
+        await pool.query('UPDATE appointments SET status = $1 WHERE id = $2', ['declined', req.params.id]);
         res.json({ success: true });
     } catch (err) {
         logger.error('Error declining appointment:', err);
@@ -1274,70 +1018,53 @@ app.post('/api/appointments/:id/decline', isAuthenticated, async (req, res) => {
     }
 });
 
-app.post('/api/appointments/:id/propose-times', isAuthenticated, async (req, res) => {
+app.post('/api/appointments/:id/propose-times', requireAdmin, async (req, res) => {
     const { proposed_times, message } = req.body;
 
-    if (!proposed_times || !Array.isArray(proposed_times) || proposed_times.length === 0) {
+    if (!Array.isArray(proposed_times) || proposed_times.length === 0 || !proposed_times.every(t => typeof t === 'string' && t.length <= 100)) {
         return res.status(400).json({ error: 'At least one proposed time is required.' });
+    }
+    if (!emailConfigured()) {
+        return res.status(503).json({ error: 'Email is not configured, so the client cannot be notified. The appointment was not changed.' });
     }
 
     try {
-        // Get appointment details
         const appointmentResult = await pool.query('SELECT * FROM appointments WHERE id = $1', [req.params.id]);
         if (appointmentResult.rows.length === 0) {
             return res.status(404).json({ error: 'Appointment not found.' });
         }
-
         const appointment = appointmentResult.rows[0];
-        const proposedTimesJson = JSON.stringify(proposed_times);
 
-        // Update appointment with proposed times and status
-        await pool.query(
-            'UPDATE appointments SET status = $1, proposed_times = $2 WHERE id = $3',
-            ['proposed', proposedTimesJson, req.params.id]
-        );
-
-        // Send proposal email to client
-        const clientEmail = appointment.email;
-        const clientName = appointment.name;
-
-        const timesList = proposed_times.map(time => `<li>${time}</li>`).join('');
+        const timesList = proposed_times.map(time => `<li>${escapeHtml(time)}</li>`).join('');
+        const note = typeof message === 'string' && message.trim()
+            ? `<p><strong>Message:</strong></p><p>${escapeHtml(message).replace(/\n/g, '<br>')}</p>` : '';
 
         const proposeHtml = `
             <h3>Alternative Times Proposed</h3>
-            <p>Hi ${clientName},</p>
-            <p>I wanted to follow up on your appointment request for <strong>${appointment.service}</strong>. Unfortunately, the originally requested time on ${appointment.date} doesn't work for my schedule.</p>
+            <p>Hi ${escapeHtml(appointment.name)},</p>
+            <p>I wanted to follow up on your appointment request for <strong>${escapeHtml(serviceLabel(appointment.service))}</strong>. Unfortunately, the originally requested time on ${escapeHtml(appointment.date)} doesn't work for my schedule.</p>
             <p>However, I have the following times available:</p>
-            <ul>
-                ${timesList}
-            </ul>
-            ${message ? `<p><strong>Message:</strong></p><p>${message.replace(/\n/g, '<br>')}</p>` : ''}
+            <ul>${timesList}</ul>
+            ${note}
             <p>Please let me know which time works best for you by replying to this email.</p>
             <p>Best,<br>Adria Cross</p>
         `;
 
-        // Send proposal email to client (await and handle errors)
-        if (!process.env.EMAIL_HOST) {
-            logger.warn('EMAIL_HOST not configured - proposal email will not be sent');
-            return res.status(500).json({ error: 'Email not configured. Please contact administrator.' });
+        const sent = await sendEmail(appointment.email, 'Alternative Times Proposed - Adria Cross', proposeHtml);
+        if (!sent) {
+            return res.status(502).json({ error: 'The email could not be sent, so the appointment was not changed. Please try again.' });
         }
 
-        try {
-            await sendEmail(clientEmail, 'Alternative Times Proposed - Adria Cross', proposeHtml);
-            logger.info(`Proposal email sent to ${clientEmail}`);
-        } catch (emailErr) {
-            logger.error('Failed to send proposal email:', emailErr);
-            // Return error so admin knows email wasn't sent
-            return res.status(500).json({ error: 'Failed to send proposal email. Please try again.' });
-        }
-
+        await pool.query(
+            'UPDATE appointments SET status = $1, proposed_times = $2 WHERE id = $3',
+            ['proposed', JSON.stringify(proposed_times), req.params.id]
+        );
         res.json({ success: true });
     } catch (err) {
         logger.error('Error proposing times:', err);
         res.status(500).json({ error: 'Internal Server Error' });
     }
 });
-
 // Clothing Matcher database initialization is now handled by global migrations.
 
 // ============================================
@@ -1377,7 +1104,7 @@ const checkUploadLimit = async (categoryId, userId = null, sessionId = null) => 
                 AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
             `, [catId, normalizedUserId, sessionId]);
 
-    // Handle both PostgreSQL (countResult.rows[0].count) and SQLite wrappers
+    // COUNT(*) comes back as a string from pg
     const countRow = countResult.rows[0];
     const used = parseInt(countRow?.count || countRow?.['COUNT(*)'] || 0);
     return {
@@ -1471,71 +1198,74 @@ const calculateMatchScore = (item1, item2) => {
 // Clothing Matcher API Endpoints
 // ============================================
 
-// Client verification
-app.post('/api/clothing/verify-client', async (req, res) => {
+// Client verification (unlocks unlimited Clothing Matcher uploads for Adria's clients)
+const verifyLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 5, message: { error: 'Too many attempts. Please try again in 15 minutes.' } });
+const VERIFICATION_TTL_MS = 15 * 60 * 1000;
+
+app.post('/api/clothing/verify-client', verifyLimiter, async (req, res) => {
     try {
-        const { email, verification_code } = req.body;
+        const email = String(req.body.email || '').trim().toLowerCase();
+        const code = String(req.body.verification_code || '').trim();
+        if (!email || !/^\d{6}$/.test(code)) {
+            return res.status(400).json({ error: 'Invalid verification code' });
+        }
 
         const user = await pool.query(
-            'SELECT id FROM users WHERE username = $1 AND verification_code = $2 AND is_client = TRUE',
-            [email, verification_code]
+            `SELECT id, verification_code, verification_expires_at FROM users
+             WHERE (email = $1 OR username = $1) AND is_client = TRUE`,
+            [email]
         );
+        const row = user.rows[0];
+        const valid = row && row.verification_code && row.verification_expires_at &&
+            new Date(row.verification_expires_at).getTime() > Date.now() &&
+            crypto.timingSafeEqual(Buffer.from(row.verification_code), Buffer.from(code));
 
-        if (user.rows.length > 0) {
-            req.session.userId = user.rows[0].id;
-            req.session.isClient = true;
-
-            // Clear verification code after use
-            await pool.query(
-                'UPDATE users SET verification_code = NULL WHERE id = $1',
-                [user.rows[0].id]
-            );
-
-            res.json({ success: true, isClient: true });
-        } else {
-            res.status(400).json({ error: 'Invalid verification code' });
+        if (!valid) {
+            return res.status(400).json({ error: 'Invalid or expired verification code' });
         }
+
+        await pool.query('UPDATE users SET verification_code = NULL, verification_expires_at = NULL WHERE id = $1', [row.id]);
+        await startUserSession(req, row.id);
+        req.session.isClient = true;
+        res.json({ success: true, isClient: true });
     } catch (err) {
-        console.error('Verification error:', err);
+        logger.error('Verification error:', err);
         res.status(500).json({ error: 'Verification failed' });
     }
 });
 
-// Request verification code
-app.post('/api/clothing/request-verification', async (req, res) => {
+// Request verification code (sent only to the email address on the client's account)
+app.post('/api/clothing/request-verification', rateLimit({ windowMs: 60 * 60 * 1000, max: 3, message: { error: 'Too many requests. Please try again later.' } }), async (req, res) => {
+    const generic = { success: true, message: 'If that email belongs to a client account, a verification code has been sent.' };
     try {
-        const { email } = req.body;
+        const email = String(req.body.email || '').trim().toLowerCase();
+        if (!email) return res.status(400).json({ error: 'Email is required.' });
 
-        // Generate 6-digit code
-        const code = Math.floor(100000 + Math.random() * 900000).toString();
+        const user = await pool.query('SELECT id, email FROM users WHERE (email = $1 OR username = $1) AND is_client = TRUE', [email]);
+        const row = user.rows[0];
+        if (!row || !row.email) return res.json(generic);
 
-        // Update user with verification code
+        const code = crypto.randomInt(100000, 1000000).toString();
         await pool.query(
-            'UPDATE users SET verification_code = $1 WHERE username = $2',
-            [code, email]
+            'UPDATE users SET verification_code = $1, verification_expires_at = $2 WHERE id = $3',
+            [code, new Date(Date.now() + VERIFICATION_TTL_MS), row.id]
         );
 
-        // Send verification email
-        const emailHtml = `<h3>Clothing Matcher Access</h3><p>Your verification code is: <strong>${code}</strong></p><p>Enter this code to unlock unlimited uploads and premium features.</p>`;
-        await sendEmail(email, 'Your Clothing Matcher Verification Code', emailHtml);
-
-        // Notify Adria
-        sendEmail(process.env.ADMIN_EMAIL || 'adria@adriacrossedit.com', 'Clothing Matcher: Verification Requested', `<h3>Verification Requested</h3><p><strong>Email:</strong> ${email}</p><p>Code: ${code}</p>`).catch(err => logger.error('Admin notification failed', err));
-
-        res.json({ success: true, message: 'Verification code sent to your email' });
+        const emailHtml = `<h3>Clothing Matcher Access</h3><p>Your verification code is: <strong>${code}</strong></p><p>It expires in 15 minutes. Enter it to unlock unlimited uploads.</p>`;
+        await sendEmail(row.email, 'Your Clothing Matcher Verification Code', emailHtml);
+        res.json(generic);
     } catch (err) {
-        console.error('Request verification error:', err);
+        logger.error('Request verification error:', err);
         res.status(500).json({ error: 'Failed to send verification code' });
     }
 });
 
-// Upload clothing item
-app.post('/api/clothing/upload', upload.single('image'), async (req, res) => {
-    try {
-        // Log incoming request body/session/file for debugging upload issues
-        const sessInfo = req.session ? { userId: req.session.userId, sessionId: req.session.sessionId } : null;
-        logger.info('POST /api/clothing/upload - incoming', { body: req.body, session: sessInfo, file: req.file ? { originalname: req.file.originalname, filename: req.file.filename } : null });
+const clothingImageUrl = (item) => /^\d+$/.test(String(item.image_path)) ? `/api/clothing/image/${item.image_path}` : null;
+const withImageUrl = (item) => (item ? { ...item, image_url: clothingImageUrl(item) } : item);
 
+// Upload clothing item
+app.post('/api/clothing/upload', rateLimit({ windowMs: 60 * 60 * 1000, max: 30, message: { error: 'Too many uploads. Please try again later.' } }), upload.single('image'), async (req, res) => {
+    try {
         const { category_id, color_tags, style_tags, season_tags, brand, pattern } = req.body;
         const userId = normalizeUserId(req.session.userId);
 
@@ -1546,7 +1276,10 @@ app.post('/api/clothing/upload', upload.single('image'), async (req, res) => {
             req.session.sessionId = sessionId;
         }
 
-        // Check upload limits
+        if (!req.file) {
+            return res.status(400).json({ error: 'Image file is required' });
+        }
+
         const limitCheck = await checkUploadLimit(category_id, userId, sessionId);
         if (!limitCheck.allowed) {
             return res.status(400).json({
@@ -1556,37 +1289,43 @@ app.post('/api/clothing/upload', upload.single('image'), async (req, res) => {
             });
         }
 
-        // Process tags
-        const colors = color_tags ? color_tags.split(',').map(t => t.trim()).filter(t => t) : [];
-        const styles = style_tags ? style_tags.split(',').map(t => t.trim()).filter(t => t) : [];
-        const seasons = season_tags ? season_tags.split(',').map(t => t.trim()).filter(t => t) : [];
-
-        // Set expiry for session items (1 week)
+        const toTags = (v) => (typeof v === 'string' ? v.split(',').map(t => t.trim().slice(0, 40)).filter(Boolean).slice(0, 20) : []);
         const expiresAt = userId ? null : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
 
-        // Require an uploaded file
-        if (!req.file) {
-            return res.status(400).json({ error: 'Image file is required' });
-        }
+        const fileId = await storeFile('clothing', req.file, { userId, sessionId });
 
         const result = await pool.query(`
-                    INSERT INTO clothing_items 
+                    INSERT INTO clothing_items
                     (session_id, user_id, category_id, image_path, color_tags, style_tags, season_tags, brand, pattern, expires_at)
                     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
                     RETURNING *
-                `, [sessionId, userId, category_id, req.file.filename, colors, styles, seasons, brand, pattern, expiresAt]);
+                `, [sessionId, userId, parseInt(category_id, 10), String(fileId), toTags(color_tags), toTags(style_tags), toTags(season_tags),
+            typeof brand === 'string' ? brand.slice(0, 100) : null, typeof pattern === 'string' ? pattern.slice(0, 40) : null, expiresAt]);
 
         res.json({
             success: true,
-            item: result.rows[0],
+            item: withImageUrl(result.rows[0]),
             limitStatus: limitCheck
         });
     } catch (err) {
-        console.error('Upload error:', err);
+        logger.error('Clothing upload error:', err);
         res.status(500).json({ error: 'Upload failed' });
     }
 });
 
+// Clothing images: only the owner (account or anonymous session) can view them.
+app.get('/api/clothing/image/:id', async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) return res.status(404).end();
+    const userId = normalizeUserId(req.session.userId);
+    const sessionId = req.session.sessionId || null;
+    const result = await pool.query(
+        `SELECT mime_type, file_size, data FROM stored_files
+         WHERE id = $1 AND kind = 'clothing' AND (owner_user_id = $2 OR owner_session_id = $3)`,
+        [req.params.id, userId, sessionId]
+    );
+    if (!result.rows[0]) return res.status(404).end();
+    sendStoredFile(res, result.rows[0]);
+});
 // Handle multer errors for clothing upload
 app.use('/api/clothing/upload', (err, req, res, next) => {
     if (err instanceof multer.MulterError) {
@@ -1625,9 +1364,9 @@ app.get('/api/clothing/', async (req, res) => {
         query += ' ORDER BY ci.created_at DESC';
 
         const result = await pool.query(query, params);
-        res.json({ items: result.rows });
+        res.json({ items: result.rows.map(withImageUrl) });
     } catch (err) {
-        console.error('Get clothing error:', err);
+        logger.error('Get clothing error:', err);
         res.status(500).json({ error: 'Failed to retrieve clothing' });
     }
 });
@@ -1650,7 +1389,7 @@ app.get('/api/clothing/check-limit', async (req, res) => {
             limits
         });
     } catch (err) {
-        console.error('Check limit error:', err);
+        logger.error('Check limit error:', err);
         res.status(500).json({ error: 'Failed to check limits' });
     }
 });
@@ -1671,7 +1410,7 @@ app.get('/api/clothing/limits', async (req, res) => {
             limits
         });
     } catch (err) {
-        console.error('Check limit error (alias):', err);
+        logger.error('Check limit error (alias):', err);
         res.status(500).json({ error: 'Failed to check limits' });
     }
 });
@@ -1682,7 +1421,7 @@ app.get('/api/clothing/categories', async (req, res) => {
         const result = await pool.query('SELECT * FROM clothing_categories ORDER BY name');
         res.json({ categories: result.rows });
     } catch (err) {
-        console.error('Get categories error:', err);
+        logger.error('Get categories error:', err);
         res.status(500).json({ error: 'Failed to get categories' });
     }
 });
@@ -1763,8 +1502,8 @@ app.get('/api/matches', async (req, res) => {
             }
 
             res.json({
-                current_item: currentItem,
-                match: bestMatch.item,
+                current_item: withImageUrl(currentItem),
+                match: withImageUrl(bestMatch.item),
                 score: bestMatch.score,
                 occasion: occasion
             });
@@ -1772,7 +1511,7 @@ app.get('/api/matches', async (req, res) => {
             res.json({ match: null, message: 'No matches available' });
         }
     } catch (err) {
-        console.error('Match error:', err);
+        logger.error('Match error:', err);
         res.status(500).json({ error: 'Failed to find match' });
     }
 });
@@ -1791,577 +1530,442 @@ app.delete('/api/clothing/:id', async (req, res) => {
                 `, [itemId, userId, sessionId]);
 
         if (result.rows.length > 0) {
-            // Delete file from filesystem
-            const filePath = path.join(UPLOAD_ROOT, result.rows[0].image_path);
-            if (fs.existsSync(filePath)) {
-                fs.unlinkSync(filePath);
+            const imagePath = String(result.rows[0].image_path);
+            if (/^\d+$/.test(imagePath)) {
+                await pool.query("DELETE FROM stored_files WHERE id = $1 AND kind = 'clothing'", [imagePath]);
             }
-
             res.json({ success: true });
         } else {
             res.status(404).json({ error: 'Item not found' });
         }
     } catch (err) {
-        console.error('Delete error:', err);
+        logger.error('Delete error:', err);
         res.status(500).json({ error: 'Failed to delete item' });
     }
 });
 
 // ============================================
-// Blog Image Upload
+// Blog
 // ============================================
-// Temporary directory for file processing - files are moved to DB after upload
-const BLOG_UPLOAD_TEMP_DIR = path.join(__dirname, 'temp', 'blog_uploads');
-if (!fs.existsSync(BLOG_UPLOAD_TEMP_DIR)) {
-    fs.mkdirSync(BLOG_UPLOAD_TEMP_DIR, { recursive: true });
-}
+// The four original posts are committed HTML files in blog/. Posts written or edited
+// in the admin panel are stored in the blog_posts table (Render's disk is wiped on
+// every deploy). A blog_posts row overrides the file with the same slug, and a row
+// with status 'deleted' hides it.
+const BLOG_DIR = path.join(__dirname, 'blog');
+const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const isValidSlug = (slug) => typeof slug === 'string' && slug.length <= 120 && SLUG_RE.test(slug);
+const formatPostDate = (d = new Date()) => d.toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'America/Los_Angeles' });
 
-const blogStorage = multer.diskStorage({
-    destination: (req, file, cb) => {
-        cb(null, BLOG_UPLOAD_TEMP_DIR);
-    },
-    filename: (req, file, cb) => {
-        const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
-        cb(null, 'blog-' + uniqueSuffix + path.extname(file.originalname));
-    }
-});
-
-// For blog image uploads, we'll temporarily store files and then move them to DB
 const blogUpload = multer({
-    storage: blogStorage,
-    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit for blog images
-    fileFilter: (req, file, cb) => {
-        const allowedTypes = /jpeg|jpg|png|webp|gif/;
-        const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
-        const mimetype = allowedTypes.test(file.mimetype);
-        if (extname && mimetype) {
-            return cb(null, true);
-        }
-        cb(new Error('Only images (JPEG, PNG, WebP, GIF) are allowed!'));
-    }
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 },
+    fileFilter: imageFileFilter(/jpeg|jpg|png|webp|gif/)
 });
 
-// Upload blog image endpoint
-app.post('/api/blog/upload-image', isAuthenticated, blogUpload.single('image'), async (req, res) => {
+app.post('/api/blog/upload-image', requireAdmin, (req, res, next) => {
+    blogUpload.single('image')(req, res, (err) => {
+        if (err) {
+            return res.status(err.code === 'LIMIT_FILE_SIZE' ? 413 : 400)
+                .json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'File size exceeds 10MB limit' : err.message });
+        }
+        next();
+    });
+}, async (req, res) => {
     if (!req.file) {
         return res.status(400).json({ error: 'No file uploaded' });
     }
-
     try {
-        // Read the file data
-        const imageData = fs.readFileSync(req.file.path);
-        
-        // Insert image data into the database
         const result = await pool.query(
             `INSERT INTO blog_images (filename, original_name, mime_type, file_size, image_data)
-             VALUES ($1, $2, $3, $4, $5)
-             RETURNING id`,
-            [
-                req.file.filename,
-                req.file.originalname,
-                req.file.mimetype,
-                req.file.size,
-                imageData
-            ]
+             VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+            [`blog-${Date.now()}${path.extname(req.file.originalname).toLowerCase()}`, req.file.originalname, req.file.mimetype, req.file.size, req.file.buffer]
         );
-
-        // Clean up the temporary file
-        fs.unlinkSync(req.file.path);
-
-        // Return the database ID as the identifier
-        const imageUrl = `/api/blog/image/${result.rows[0].id}`;
-        res.json({
-            success: true,
-            url: imageUrl,
-            filename: req.file.filename,
-            imageId: result.rows[0].id
-        });
+        const imageId = result.rows[0].id;
+        res.json({ success: true, url: `/api/blog/image/${imageId}`, imageId });
     } catch (error) {
         logger.error('Error storing blog image in database:', error);
-        
-        // Clean up the temporary file if database insertion fails
-        if (req.file && req.file.path) {
-            fs.unlinkSync(req.file.path);
-        }
-        
-        return res.status(500).json({ error: 'Failed to store image in database' });
+        res.status(500).json({ error: 'Failed to store image in database' });
     }
 });
 
-// Handle multer errors for blog upload
-app.use('/api/blog/upload-image', (err, req, res, next) => {
-    if (err instanceof multer.MulterError) {
-        if (err.code === 'LIMIT_FILE_SIZE') {
-            return res.status(413).json({ error: 'File size exceeds 10MB limit' });
-        }
-        return res.status(400).json({ error: err.message });
-    }
-    if (err) {
-        return res.status(400).json({ error: err.message });
-    }
-    next();
-});
-
-// Serve blog images from database
 app.get('/api/blog/image/:id', async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) return res.status(404).json({ error: 'Image not found' });
     try {
-        const imageId = req.params.id;
-        
-        // Retrieve image data from database
-        const result = await pool.query(
-            'SELECT filename, original_name, mime_type, file_size, image_data, alt_text FROM blog_images WHERE id = $1',
-            [imageId]
-        );
-        
+        const result = await pool.query('SELECT mime_type, file_size, image_data FROM blog_images WHERE id = $1', [req.params.id]);
         if (result.rows.length === 0) {
             return res.status(404).json({ error: 'Image not found' });
         }
-        
-        const imageData = result.rows[0];
-        
-        // Set appropriate headers
+        const image = result.rows[0];
         res.set({
-            'Content-Type': imageData.mime_type,
-            'Content-Length': imageData.file_size,
-            'Content-Disposition': `inline; filename="${imageData.original_name}"`,
-            'Cache-Control': 'public, max-age=31536000' // Cache for 1 year
+            'Content-Type': image.mime_type,
+            'Content-Length': image.file_size,
+            'Cache-Control': 'public, max-age=31536000, immutable',
+            'X-Content-Type-Options': 'nosniff'
         });
-        
-        // Send the image data
-        res.send(imageData.image_data);
+        res.send(image.image_data);
     } catch (error) {
         logger.error('Error retrieving blog image from database:', error);
         res.status(500).json({ error: 'Failed to retrieve image' });
     }
 });
 
-// Function to clean up old temporary files
-async function cleanupTempFiles() {
-    try {
-        const tempDir = path.join(__dirname, 'temp', 'blog_uploads');
-        if (!fs.existsSync(tempDir)) {
-            return;
-        }
-        
-        const files = fs.readdirSync(tempDir);
-        const now = Date.now();
-        const maxAge = 24 * 60 * 60 * 1000; // 24 hours
-        
-        for (const file of files) {
-            const filePath = path.join(tempDir, file);
-            const stats = fs.statSync(filePath);
-            
-            if (now - stats.mtime.getTime() > maxAge) {
-                fs.unlinkSync(filePath);
-                logger.info(`Cleaned up old temporary file: ${filePath}`);
-            }
-        }
-    } catch (error) {
-        logger.error('Error cleaning up temporary files:', error);
+function decodeEntities(text) {
+    return String(text || '')
+        .replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+}
+
+function readStaticPost(slug) {
+    if (!isValidSlug(slug)) return null;
+    const filePath = path.join(BLOG_DIR, `${slug}.html`);
+    if (!fs.existsSync(filePath)) return null;
+    const html = fs.readFileSync(filePath, 'utf8');
+    const title = (html.match(/<h1[^>]*>([\s\S]*?)<\/h1>/) || [])[1] || slug;
+    const date = ((html.match(/Published on ([^•<(]+)/) || [])[1] || '').trim();
+    const summary = (html.match(/<meta\s+name=["']description["']\s+content="([^"]*)"/i) || html.match(/<meta\s+name=["']description["']\s+content='([^']*)'/i) || [])[1] || '';
+    let image = (html.match(/<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']/i) || [])[1] || '';
+    image = image.replace(SITE_URL, '');
+    const content = ((html.match(/<div class="blog-content">([\s\S]*?)<a href="\.\.\/blog\.html" class="back-link">/) || [])[1] || '').trim();
+    return { slug, title: decodeEntities(title.replace(/<[^>]+>/g, '').trim()), date, summary: decodeEntities(summary), image, content, source: 'file' };
+}
+
+function listStaticSlugs() {
+    if (!fs.existsSync(BLOG_DIR)) return [];
+    return fs.readdirSync(BLOG_DIR)
+        .filter(f => f.endsWith('.html') && f !== 'index.html')
+        .map(f => f.slice(0, -5))
+        .filter(isValidSlug);
+}
+
+async function getBlogRows() {
+    const result = await pool.query('SELECT * FROM blog_posts');
+    return new Map(result.rows.map(r => [r.slug, r]));
+}
+
+const rowToPost = (row) => ({
+    slug: row.slug, title: row.title, date: row.published_on, summary: row.summary,
+    image: row.image || '', content: row.content, source: 'database', updatedAt: row.updated_at
+});
+
+// All visible posts, newest first.
+async function listAllPosts() {
+    const rows = await getBlogRows();
+    const posts = [];
+    for (const slug of listStaticSlugs()) {
+        if (rows.has(slug)) continue;
+        const post = readStaticPost(slug);
+        if (post) posts.push(post);
     }
-}
-
-// Schedule cleanup of temporary files every hour
-setInterval(cleanupTempFiles, 60 * 60 * 1000);
-
-// Run initial cleanup after a delay to not interfere with startup
-setTimeout(cleanupTempFiles, 5000);
-
-function extractBlogPostMetadata(content, fallbackFilename) {
-    const titleMatch = content.match(/<h1[^>]*>([^<]+)<\/h1>/);
-    const title = titleMatch ? titleMatch[1] : fallbackFilename.replace('.html', '');
-
-    const dateMatch = content.match(/Published on ([^•<]+)/);
-    const date = dateMatch ? dateMatch[1].trim() : 'Unknown';
-
-    const summaryMatch = content.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']+)["']/i);
-    const summary = summaryMatch ? summaryMatch[1] : '';
-
-    const ogImageMatch = content.match(/<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']/i);
-    let image = ogImageMatch ? ogImageMatch[1] : '';
-
-    if (image.startsWith('https://www.adriacrossedit.com/')) {
-        image = image.replace('https://www.adriacrossedit.com', '');
+    for (const row of rows.values()) {
+        if (row.status === 'published') posts.push(rowToPost(row));
     }
-
-    return { title, date, summary, image };
+    posts.forEach(p => { p.url = `/blog/${p.slug}.html`; p.filename = `${p.slug}.html`; });
+    posts.sort((a, b) => new Date(b.date) - new Date(a.date));
+    return posts;
 }
 
-function listBlogPostsForDirectory(blogDirPath, urlPrefix) {
-    if (!fs.existsSync(blogDirPath)) return [];
-    const files = fs.readdirSync(blogDirPath).filter(f => f.endsWith('.html') && f !== 'index.html');
-
-    return files.map(filename => {
-        const filePath = path.join(blogDirPath, filename);
-        const content = fs.readFileSync(filePath, 'utf8');
-        const meta = extractBlogPostMetadata(content, filename);
-
-        return {
-            slug: filename.replace('.html', ''),
-            filename,
-            title: meta.title,
-            date: meta.date,
-            summary: meta.summary,
-            image: meta.image,
-            url: `${urlPrefix}${filename}`
-        };
-    });
-}
-
-// Create Blog Post
-app.post('/api/blog', isAuthenticated, async (req, res) => {
-    try {
-        const { title, summary, content } = req.body;
-        if (!title || !summary || !content) {
-            return res.status(400).json({ error: 'Missing required fields' });
-        }
-
-        const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
-        const filename = `${slug}.html`;
-        const filePath = path.join(__dirname, 'blog', filename);
-        const dateStr = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-
-        // 1. Generate HTML Content
-        const htmlContent = `<!DOCTYPE html>
+function renderBlogPost(post) {
+    const url = `${SITE_URL}/blog/${post.slug}.html`;
+    const title = escapeHtml(post.title);
+    const summary = escapeHtml(post.summary);
+    const image = post.image ? escapeHtml(post.image.startsWith('http') ? post.image : SITE_URL + post.image) : `${SITE_URL}/images/adria-hero-new.jpg`;
+    const updated = post.updatedAt ? ` (Updated ${escapeHtml(formatPostDate(new Date(post.updatedAt)))})` : '';
+    const jsonLd = JSON.stringify({
+        '@context': 'https://schema.org',
+        '@type': 'BlogPosting',
+        headline: post.title,
+        description: post.summary,
+        datePublished: new Date(post.date).toString() === 'Invalid Date' ? undefined : new Date(post.date).toISOString().slice(0, 10),
+        author: { '@type': 'Person', name: 'Adria Cross' },
+        mainEntityOfPage: url,
+        image
+    }).replace(/</g, '\\u003c');
+    return `<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${title} | Adria Cross Style Blog</title>
+    <title>${title} | Adria Cross</title>
     <meta name="description" content="${summary}">
-    <link rel="stylesheet" href="../css/landing.min.css">
+    <link rel="canonical" href="${url}">
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="${title}">
+    <meta property="og:description" content="${summary}">
+    <meta property="og:url" content="${url}">
+    <meta property="og:image" content="${image}">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" href="/images/icon-152x152.png">
+    <link rel="stylesheet" href="/css/landing.min.css?v=3">
+    <script type="application/ld+json">${jsonLd}</script>
     <style>
         .blog-post-header { text-align: center; margin-top: 8rem; margin-bottom: 3rem; padding: 0 1rem; }
-        .blog-post-header h1 { color: #d4a574; font-size: 2.5rem; font-family: 'Montserrat', sans-serif; margin-bottom: 1rem; }
-        .blog-meta { color: #888; font-size: 0.9rem; font-family: 'Montserrat', sans-serif; }
-        .blog-content { max-width: 800px; margin: 0 auto 4rem auto; padding: 2rem; background: #fff; border-radius: 16px; box-shadow: 0 4px 24px rgba(212, 165, 116, 0.08); font-family: 'Montserrat', sans-serif; line-height: 1.8; color: #444; }
-        .blog-content h2, .blog-content h3 { color: #c19a5d; margin-top: 2rem; margin-bottom: 1rem; }
+        .blog-post-header h1 { font-size: 2.5rem; margin-bottom: 1rem; }
+        .blog-meta { color: #595959; font-size: 0.9rem; }
+        .blog-content { max-width: 800px; margin: 0 auto 4rem auto; padding: 2rem; background: #fff; border-radius: 16px; box-shadow: 0 4px 24px rgba(212, 165, 116, 0.08); line-height: 1.8; color: #444; }
+        .blog-content h2, .blog-content h3 { margin-top: 2rem; margin-bottom: 1rem; }
         .blog-content ul { margin-left: 1.5rem; margin-bottom: 1.5rem; }
-        .back-link { display: block; margin: 2rem auto; text-align: center; font-weight: 600; color: #c19a5d; text-decoration: none; }
+        .blog-content img { max-width: 100%; height: auto; border-radius: 8px; margin: 1rem 0; }
+        .back-link { display: block; margin: 2rem auto; text-align: center; font-weight: 600; text-decoration: none; }
     </style>
 </head>
 <body>
     <nav class="top-nav">
         <div class="nav-container">
-            <div class="nav-logo"><a href="../index.html" class="has-logo"><img src="../images/icon-152x152.png" class="logo-image"><span class="logo-text">Adria Cross</span></a></div>
+            <div class="nav-logo"><a href="/index.html" class="has-logo"><img src="/images/icon-152x152.png" class="logo-image" alt="" width="40" height="40"><span class="logo-text">Adria Cross</span></a></div>
             <ul class="nav-menu">
-                <li><a href="../index.html">Home</a></li>
-                <li><a href="../about.html">About</a></li>
-                <li><a href="../services.html">Services</a></li>
-                <li><a href="../blog.html" class="active">Blog</a></li>
-                <li><a href="../contact.html">Contact</a></li>
+                <li><a href="/index.html">Home</a></li>
+                <li><a href="/about.html">About</a></li>
+                <li><a href="/services.html">Services</a></li>
+                <li><a href="/blog.html" class="active">Blog</a></li>
+                <li><a href="/contact.html">Contact</a></li>
             </ul>
         </div>
     </nav>
-    <main>
+    <main id="main-content">
         <article>
             <div class="blog-post-header">
                 <h1>${title}</h1>
-                <p class="blog-meta">Published on ${dateStr} • By Adria Cross</p>
+                <p class="blog-meta">Published on ${escapeHtml(post.date)} • By Adria Cross${updated}</p>
             </div>
             <div class="blog-content">
-                ${content}
+                ${post.content}
                 <a href="../blog.html" class="back-link">← Back to Blog</a>
             </div>
         </article>
     </main>
-    <footer class="site-footer"><div class="footer-bottom"><p class="footer-copyright">© 2025 Adria Cross. All rights reserved.</p></div></footer>
+    <footer class="site-footer"><div class="footer-bottom"><p class="footer-copyright">© ${new Date().getFullYear()} Adria Cross. All rights reserved.</p></div></footer>
 </body>
 </html>`;
+}
 
-        fs.writeFileSync(filePath, htmlContent);
+const blogPostSchema = Joi.object({
+    title: Joi.string().trim().min(3).max(150).required(),
+    summary: Joi.string().trim().min(10).max(300).required(),
+    content: Joi.string().min(1).max(2 * 1024 * 1024).required(),
+    image: Joi.string().max(500).allow('', null)
+});
 
-        // 2. Update Index (blog.html)
-        const indexPath = path.join(__dirname, 'blog.html');
-        let indexHtml = fs.readFileSync(indexPath, 'utf8');
+// Create Blog Post
+app.post('/api/blog', requireAdmin, async (req, res) => {
+    const { error, value } = blogPostSchema.validate(req.body, { stripUnknown: true });
+    if (error) return res.status(400).json({ error: error.details[0].message });
 
-        const newSummary = `
-            <article class="blog-article">
-                <h2><a href="blog/${filename}" style="text-decoration: none; color: inherit;">${title}</a></h2>
-                <p class="blog-meta">Published on ${dateStr}</p>
-                <p>${summary}</p>
-                <a href="blog/${filename}" class="btn-cta btn-secondary-cta" style="padding: 0.5rem 1rem; font-size: 0.9rem; margin-top: 1rem; display: inline-block;">Read Article →</a>
-            </article>`;
-
-        // Insert after comment
-        indexHtml = indexHtml.replace('<!-- Blog Article Summaries -->', '<!-- Blog Article Summaries -->\n' + newSummary);
-        fs.writeFileSync(indexPath, indexHtml);
-
-        // 3. Update Search Index
-        const searchPath = path.join(__dirname, 'search.json');
-        if (fs.existsSync(searchPath)) {
-            const searchData = JSON.parse(fs.readFileSync(searchPath, 'utf8'));
-            searchData.push({
-                title: title,
-                category: "Blog",
-                url: `/blog/${filename}`,
-                keywords: "blog, " + title.toLowerCase(),
-                summary: summary
-            });
-            fs.writeFileSync(searchPath, JSON.stringify(searchData, null, 2));
+    try {
+        const slug = value.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '').slice(0, 100).replace(/-$/, '');
+        if (!isValidSlug(slug)) {
+            return res.status(400).json({ error: 'Please use a title with letters or numbers.' });
+        }
+        const rows = await getBlogRows();
+        const existing = rows.get(slug);
+        if ((existing && existing.status === 'published') || (!existing && readStaticPost(slug))) {
+            return res.status(409).json({ error: 'A post with this title already exists. Please choose a different title.' });
         }
 
-        res.status(201).json({ success: true, url: `/blog/${filename}` });
-
+        await pool.query(
+            `INSERT INTO blog_posts (slug, title, summary, content, image, status, published_on)
+             VALUES ($1, $2, $3, $4, $5, 'published', $6)
+             ON CONFLICT (slug) DO UPDATE SET title = $2, summary = $3, content = $4, image = $5, status = 'published', published_on = $6, updated_at = NULL`,
+            [slug, value.title, value.summary, value.content, value.image || null, formatPostDate()]
+        );
+        res.status(201).json({ success: true, url: `/blog/${slug}.html` });
     } catch (err) {
-        console.error('Blog Error:', err);
+        logger.error('Blog create error:', err);
         res.status(500).json({ error: 'Failed to publish post.' });
     }
 });
 
-// Public list of Blog Posts (for the website blog page)
-app.get('/api/blog/public', (req, res) => {
+// Public list of Blog Posts
+app.get('/api/blog/public', async (req, res) => {
     try {
-        const blogDir = path.join(__dirname, 'blog');
-        const postsSubdir = path.join(blogDir, 'posts');
-
-        const rootPosts = listBlogPostsForDirectory(blogDir, '/blog/');
-        const postsDirPosts = listBlogPostsForDirectory(postsSubdir, '/blog/posts/');
-
-        // De-dupe by slug; prefer root (/blog/) to match search.json URLs
-        const bySlug = new Map();
-        for (const post of [...postsDirPosts, ...rootPosts]) {
-            if (!bySlug.has(post.slug)) {
-                bySlug.set(post.slug, post);
-                continue;
-            }
-
-            const existing = bySlug.get(post.slug);
-            const existingIsPostsDir = existing.url.startsWith('/blog/posts/');
-            const postIsRootDir = post.url.startsWith('/blog/') && !post.url.startsWith('/blog/posts/');
-            if (existingIsPostsDir && postIsRootDir) {
-                bySlug.set(post.slug, post);
-            }
-        }
-
-        const posts = Array.from(bySlug.values());
-
-        posts.sort((a, b) => new Date(b.date) - new Date(a.date));
-
+        const posts = (await listAllPosts()).map(({ content, source, updatedAt, ...p }) => p);
         res.setHeader('Cache-Control', 'no-store');
         res.json(posts);
     } catch (err) {
-        console.error('Public blog list error:', err);
+        logger.error('Public blog list error:', err);
         res.status(500).json({ error: 'Failed to list blog posts' });
     }
 });
 
-// List all Blog Posts
-app.get('/api/blog', isAuthenticated, (req, res) => {
+// List all Blog Posts (admin)
+app.get('/api/blog', requireAdmin, async (req, res) => {
     try {
-        const blogDir = path.join(__dirname, 'blog');
-        const files = fs.readdirSync(blogDir).filter(f => f.endsWith('.html') && f !== 'index.html');
-
-        const posts = files.map(filename => {
-            const filePath = path.join(blogDir, filename);
-            const content = fs.readFileSync(filePath, 'utf8');
-
-            // Extract title from <h1>
-            const titleMatch = content.match(/<h1[^>]*>([^<]+)<\/h1>/);
-            const title = titleMatch ? titleMatch[1] : filename.replace('.html', '');
-
-            // Extract date from meta
-            const dateMatch = content.match(/Published on ([^•<]+)/);
-            const date = dateMatch ? dateMatch[1].trim() : 'Unknown';
-
-            // Extract summary from meta description
-            const summaryMatch = content.match(/<meta name="description" content="([^"]+)"/);
-            const summary = summaryMatch ? summaryMatch[1] : '';
-
-            return {
-                slug: filename.replace('.html', ''),
-                filename,
-                title,
-                date,
-                summary
-            };
-        });
-
-        // Sort by date (newest first)
-        posts.sort((a, b) => new Date(b.date) - new Date(a.date));
-
-        res.json(posts);
+        res.json((await listAllPosts()).map(({ content, ...p }) => p));
     } catch (err) {
-        console.error('Blog list error:', err);
+        logger.error('Blog list error:', err);
         res.status(500).json({ error: 'Failed to list blog posts' });
     }
 });
 
 // Get single Blog Post for editing
-app.get('/api/blog/:slug', isAuthenticated, (req, res) => {
+app.get('/api/blog/:slug', requireAdmin, async (req, res) => {
+    const { slug } = req.params;
+    if (!isValidSlug(slug)) return res.status(404).json({ error: 'Blog post not found' });
     try {
-        const { slug } = req.params;
-        const filePath = path.join(__dirname, 'blog', `${slug}.html`);
-
-        if (!fs.existsSync(filePath)) {
-            return res.status(404).json({ error: 'Blog post not found' });
-        }
-
-        const content = fs.readFileSync(filePath, 'utf8');
-
-        // Extract title
-        const titleMatch = content.match(/<h1[^>]*>([^<]+)<\/h1>/);
-        const title = titleMatch ? titleMatch[1] : '';
-
-        // Extract summary from meta description
-        const summaryMatch = content.match(/<meta name="description" content="([^"]+)"/);
-        const summary = summaryMatch ? summaryMatch[1] : '';
-
-        // Extract blog content (between blog-content div)
-        const contentMatch = content.match(/<div class="blog-content">([\s\S]*?)<a href="\.\.\/blog\.html" class="back-link">/);
-        const blogContent = contentMatch ? contentMatch[1].trim() : '';
-
-        res.json({
-            slug,
-            title,
-            summary,
-            content: blogContent
-        });
+        const row = (await getBlogRows()).get(slug);
+        const post = row ? (row.status === 'published' ? rowToPost(row) : null) : readStaticPost(slug);
+        if (!post) return res.status(404).json({ error: 'Blog post not found' });
+        res.json({ slug, title: post.title, summary: post.summary, content: post.content, image: post.image });
     } catch (err) {
-        console.error('Blog get error:', err);
+        logger.error('Blog get error:', err);
         res.status(500).json({ error: 'Failed to get blog post' });
     }
 });
 
 // Update Blog Post
-app.put('/api/blog/:slug', isAuthenticated, async (req, res) => {
+app.put('/api/blog/:slug', requireAdmin, async (req, res) => {
+    const { slug } = req.params;
+    if (!isValidSlug(slug)) return res.status(404).json({ error: 'Blog post not found' });
+    const { error, value } = blogPostSchema.validate(req.body, { stripUnknown: true });
+    if (error) return res.status(400).json({ error: error.details[0].message });
+
     try {
-        const { slug } = req.params;
-        const { title, summary, content } = req.body;
+        const row = (await getBlogRows()).get(slug);
+        const original = row ? (row.status === 'published' ? rowToPost(row) : null) : readStaticPost(slug);
+        if (!original) return res.status(404).json({ error: 'Blog post not found' });
 
-        if (!title || !summary || !content) {
-            return res.status(400).json({ error: 'Missing required fields' });
-        }
-
-        const filePath = path.join(__dirname, 'blog', `${slug}.html`);
-
-        if (!fs.existsSync(filePath)) {
-            return res.status(404).json({ error: 'Blog post not found' });
-        }
-
-        // Read existing file to preserve the date
-        const existingContent = fs.readFileSync(filePath, 'utf8');
-        const dateMatch = existingContent.match(/Published on ([^•]+) •/);
-        const dateStr = dateMatch ? dateMatch[1].trim() : new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' });
-
-        // Generate updated HTML
-        const htmlContent = `<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>${title} | Adria Cross Style Blog</title>
-    <meta name="description" content="${summary}">
-    <link rel="stylesheet" href="../css/landing.min.css">
-    <style>
-        .blog-post-header { text-align: center; margin-top: 8rem; margin-bottom: 3rem; padding: 0 1rem; }
-        .blog-post-header h1 { color: #d4a574; font-size: 2.5rem; font-family: 'Montserrat', sans-serif; margin-bottom: 1rem; }
-        .blog-meta { color: #888; font-size: 0.9rem; font-family: 'Montserrat', sans-serif; }
-        .blog-content { max-width: 800px; margin: 0 auto 4rem auto; padding: 2rem; background: #fff; border-radius: 16px; box-shadow: 0 4px 24px rgba(212, 165, 116, 0.08); font-family: 'Montserrat', sans-serif; line-height: 1.8; color: #444; }
-        .blog-content h2, .blog-content h3 { color: #c19a5d; margin-top: 2rem; margin-bottom: 1rem; }
-        .blog-content ul { margin-left: 1.5rem; margin-bottom: 1.5rem; }
-        .blog-content img { max-width: 100%; height: auto; border-radius: 8px; margin: 1rem 0; }
-        .back-link { display: block; margin: 2rem auto; text-align: center; font-weight: 600; color: #c19a5d; text-decoration: none; }
-    </style>
-</head>
-<body>
-    <nav class="top-nav">
-        <div class="nav-container">
-            <div class="nav-logo"><a href="../index.html" class="has-logo"><img src="../images/icon-152x152.png" class="logo-image"><span class="logo-text">Adria Cross</span></a></div>
-            <ul class="nav-menu">
-                <li><a href="../index.html">Home</a></li>
-                <li><a href="../about.html">About</a></li>
-                <li><a href="../services.html">Services</a></li>
-                <li><a href="../blog.html" class="active">Blog</a></li>
-                <li><a href="../contact.html">Contact</a></li>
-            </ul>
-        </div>
-    </nav>
-    <main>
-        <article>
-            <div class="blog-post-header">
-                <h1>${title}</h1>
-                <p class="blog-meta">Published on ${dateStr} • By Adria Cross (Updated ${new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })})</p>
-            </div>
-            <div class="blog-content">
-                ${content}
-                <a href="../blog.html" class="back-link">← Back to Blog</a>
-            </div>
-        </article>
-    </main>
-    <footer class="site-footer"><div class="footer-bottom"><p class="footer-copyright">© 2025 Adria Cross. All rights reserved.</p></div></footer>
-</body>
-</html>`;
-
-        fs.writeFileSync(filePath, htmlContent);
-
-        // Update the blog index with new title/summary
-        const indexPath = path.join(__dirname, 'blog.html');
-        let indexHtml = fs.readFileSync(indexPath, 'utf8');
-
-        // Create a regex to find and update the article for this post
-        const articleRegex = new RegExp(`<article class="blog-article">[\\s\\S]*?<a href="blog/${slug}\\.html"[^>]*>Read Article →</a>[\\s\\S]*?</article>`, 'g');
-
-        const updatedArticle = `<article class="blog-article">
-                <h2><a href="blog/${slug}.html" style="text-decoration: none; color: inherit;">${title}</a></h2>
-                <p class="blog-meta">Published on ${dateStr}</p>
-                <p>${summary}</p>
-                <a href="blog/${slug}.html" class="btn-cta btn-secondary-cta" style="padding: 0.5rem 1rem; font-size: 0.9rem; margin-top: 1rem; display: inline-block;">Read Article →</a>
-            </article>`;
-
-        if (articleRegex.test(indexHtml)) {
-            indexHtml = indexHtml.replace(articleRegex, updatedArticle);
-            fs.writeFileSync(indexPath, indexHtml);
-        }
-
+        await pool.query(
+            `INSERT INTO blog_posts (slug, title, summary, content, image, status, published_on, updated_at)
+             VALUES ($1, $2, $3, $4, $5, 'published', $6, CURRENT_TIMESTAMP)
+             ON CONFLICT (slug) DO UPDATE SET title = $2, summary = $3, content = $4, image = $5, status = 'published', updated_at = CURRENT_TIMESTAMP`,
+            [slug, value.title, value.summary, value.content, value.image || original.image || null, original.date || formatPostDate()]
+        );
         res.json({ success: true, message: 'Blog post updated' });
     } catch (err) {
-        console.error('Blog update error:', err);
+        logger.error('Blog update error:', err);
         res.status(500).json({ error: 'Failed to update blog post' });
     }
 });
 
 // Delete Blog Post
-app.delete('/api/blog/:slug', isAuthenticated, async (req, res) => {
+app.delete('/api/blog/:slug', requireAdmin, async (req, res) => {
+    const { slug } = req.params;
+    if (!isValidSlug(slug)) return res.status(404).json({ error: 'Blog post not found' });
     try {
-        const { slug } = req.params;
-        const filePath = path.join(__dirname, 'blog', `${slug}.html`);
-
-        if (!fs.existsSync(filePath)) {
+        const row = (await getBlogRows()).get(slug);
+        const hasFile = Boolean(readStaticPost(slug));
+        if ((!row || row.status !== 'published') && !hasFile) {
             return res.status(404).json({ error: 'Blog post not found' });
         }
-
-        // Delete the file
-        fs.unlinkSync(filePath);
-
-        // Remove from blog index
-        const indexPath = path.join(__dirname, 'blog.html');
-        let indexHtml = fs.readFileSync(indexPath, 'utf8');
-
-        const articleRegex = new RegExp(`<article class="blog-article">[\\s\\S]*?<a href="blog/${slug}\\.html"[^>]*>Read Article →</a>[\\s\\S]*?</article>\\s*`, 'g');
-        indexHtml = indexHtml.replace(articleRegex, '');
-        fs.writeFileSync(indexPath, indexHtml);
-
-        // Remove from search index
-        const searchPath = path.join(__dirname, 'search.json');
-        if (fs.existsSync(searchPath)) {
-            let searchData = JSON.parse(fs.readFileSync(searchPath, 'utf8'));
-            searchData = searchData.filter(item => !item.url.includes(`/blog/${slug}.html`));
-            fs.writeFileSync(searchPath, JSON.stringify(searchData, null, 2));
+        if (hasFile) {
+            // Keep a 'deleted' marker so the committed file stays hidden.
+            await pool.query(
+                `INSERT INTO blog_posts (slug, title, summary, content, status, published_on)
+                 VALUES ($1, '', '', '', 'deleted', '')
+                 ON CONFLICT (slug) DO UPDATE SET status = 'deleted'`,
+                [slug]
+            );
+        } else {
+            await pool.query('DELETE FROM blog_posts WHERE slug = $1', [slug]);
         }
-
         res.json({ success: true, message: 'Blog post deleted' });
     } catch (err) {
-        console.error('Blog delete error:', err);
+        logger.error('Blog delete error:', err);
         res.status(500).json({ error: 'Failed to delete blog post' });
     }
 });
 
+// Public pages that include admin-written posts
+const notFoundPage = (res) => res.status(404).sendFile(path.join(__dirname, '404.html'));
+
+app.get('/blog/:file', async (req, res, next) => {
+    const match = req.params.file.match(/^(.+)\.html$/);
+    if (!match || !isValidSlug(match[1])) return next();
+    try {
+        const row = (await getBlogRows()).get(match[1]);
+        if (!row) return next(); // committed file (or 404)
+        if (row.status !== 'published') return notFoundPage(res);
+        res.set('Cache-Control', 'public, max-age=0, must-revalidate');
+        res.type('html').send(renderBlogPost(rowToPost(row)));
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.get('/blog.html', async (req, res, next) => {
+    try {
+        let html = fs.readFileSync(path.join(__dirname, 'blog.html'), 'utf8');
+        const rows = await getBlogRows();
+        if (rows.size) {
+            // Drop the static teaser of any post that was edited or deleted in admin.
+            for (const slug of rows.keys()) {
+                const re = new RegExp(`<article class="blog-article">(?:(?!</article>)[\\s\\S])*?href="blog/${slug}\\.html"[\\s\\S]*?</article>\\s*`, 'g');
+                html = html.replace(re, '');
+            }
+            const published = [...rows.values()].filter(r => r.status === 'published')
+                .sort((a, b) => new Date(b.published_on) - new Date(a.published_on));
+            const teasers = published.map(r => `
+            <article class="blog-article">
+                <h2><a href="blog/${r.slug}.html" style="text-decoration: none; color: inherit;">${escapeHtml(r.title)}</a></h2>
+                <p class="blog-meta">Published on ${escapeHtml(r.published_on)}</p>
+                <p>${escapeHtml(r.summary)}</p>
+                <a href="blog/${r.slug}.html" class="btn-cta btn-secondary-cta" style="padding: 0.5rem 1rem; font-size: 0.9rem; margin-top: 1rem; display: inline-block;">Read Article →</a>
+            </article>`).join('');
+            html = html.replace('<!-- Blog Article Summaries -->', `<!-- Blog Article Summaries -->${teasers}`);
+
+            // Keep the structured data in step with the visible list.
+            html = html.replace(/(<script type="application\/ld\+json">)([\s\S]*?)(<\/script>)/, (whole, open, json, close) => {
+                try {
+                    const data = JSON.parse(json);
+                    if (!Array.isArray(data.blogPost)) return whole;
+                    data.blogPost = data.blogPost.filter(p => !rows.has(((p.url || '').match(/\/blog\/([a-z0-9-]+)\.html$/) || [])[1]));
+                    for (const r of published) {
+                        data.blogPost.unshift({
+                            '@type': 'BlogPosting',
+                            headline: r.title,
+                            description: r.summary,
+                            url: `${SITE_URL}/blog/${r.slug}.html`,
+                            author: { '@type': 'Person', name: 'Adria Cross' }
+                        });
+                    }
+                    return `${open}\n${JSON.stringify(data, null, 2).replace(/</g, '\\u003c')}\n    ${close}`;
+                } catch {
+                    return whole;
+                }
+            });
+        }
+        res.set('Cache-Control', 'public, max-age=0, must-revalidate');
+        res.type('html').send(html);
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.get('/search.json', async (req, res, next) => {
+    try {
+        let entries = JSON.parse(fs.readFileSync(path.join(__dirname, 'search.json'), 'utf8'));
+        const rows = await getBlogRows();
+        entries = entries.filter(e => !rows.has(((e.url || '').match(/^\/blog\/([a-z0-9-]+)\.html/) || [])[1]));
+        for (const r of rows.values()) {
+            if (r.status !== 'published') continue;
+            entries.push({ title: r.title, category: 'Blog', url: `/blog/${r.slug}.html`, keywords: `blog, ${r.title.toLowerCase()}`, summary: r.summary });
+        }
+        res.set('Cache-Control', 'public, max-age=300');
+        res.json(entries);
+    } catch (err) {
+        next(err);
+    }
+});
+
+app.get('/sitemap.xml', async (req, res, next) => {
+    try {
+        let xml = fs.readFileSync(path.join(__dirname, 'sitemap.xml'), 'utf8');
+        const rows = await getBlogRows();
+        for (const r of rows.values()) {
+            const re = new RegExp(`\\s*<url>\\s*<loc>${SITE_URL.replace(/\./g, '\\.')}/blog/${r.slug}\\.html</loc>[\\s\\S]*?</url>`, 'g');
+            xml = xml.replace(re, '');
+            if (r.status === 'published') {
+                const lastmod = new Date(r.updated_at || r.created_at).toISOString().slice(0, 10);
+                xml = xml.replace('</urlset>', `  <url>\n    <loc>${SITE_URL}/blog/${r.slug}.html</loc>\n    <lastmod>${lastmod}</lastmod>\n  </url>\n</urlset>`);
+            }
+        }
+        res.type('application/xml').send(xml);
+    } catch (err) {
+        next(err);
+    }
+});
 // ============================================
 // Square Payment & Invoice Endpoints
 // ============================================
 
-// Get Square Application ID (for frontend SDK initialization)
 app.get('/api/square/config', (req, res) => {
     if (!process.env.SQUARE_APPLICATION_ID) {
         return res.status(503).json({ error: 'Square not configured' });
@@ -2373,159 +1977,133 @@ app.get('/api/square/config', (req, res) => {
     });
 });
 
-// Process a payment
-app.post('/api/payments/create', async (req, res) => {
+const lookupService = (serviceId) => (Object.prototype.hasOwnProperty.call(SERVICE_CATALOG, serviceId) ? SERVICE_CATALOG[serviceId] : null);
+
+// Card payment for a catalog service (price decided by the server)
+app.post('/api/payments/create', paymentLimiter, async (req, res) => {
     if (!paymentsApi) {
         return res.status(503).json({ error: 'Payment processing not available' });
     }
 
+    const { error, value } = Joi.object({
+        sourceId: Joi.string().max(500).required(),
+        serviceId: Joi.string().required(),
+        customerEmail: Joi.string().email().max(254).required()
+    }).validate(req.body, { stripUnknown: true });
+    if (error) return res.status(400).json({ error: error.details[0].message });
+
+    const service = lookupService(value.serviceId);
+    if (!service) return res.status(400).json({ error: 'Unknown service.' });
+
     try {
-        const { sourceId, amount, currency, customerEmail, description } = req.body;
-
-        if (!sourceId || !amount) {
-            return res.status(400).json({ error: 'Missing required fields: sourceId and amount' });
-        }
-
-        const idempotencyKey = `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-
         const paymentResult = await paymentsApi.createPayment({
-            sourceId: sourceId,
-            idempotencyKey: idempotencyKey,
-            amountMoney: {
-                amount: BigInt(Math.round(amount * 100)), // Convert to cents
-                currency: currency || 'USD'
-            },
+            sourceId: value.sourceId,
+            idempotencyKey: crypto.randomUUID(),
+            amountMoney: { amount: BigInt(service.price * 100), currency: 'USD' },
             locationId: process.env.SQUARE_LOCATION_ID,
-            note: description || 'Adria Cross Style Consultation',
-            buyerEmailAddress: customerEmail
+            note: service.name,
+            buyerEmailAddress: value.customerEmail
         });
+        const payment = paymentResult.result.payment;
 
-        // Send confirmation email
-        if (customerEmail) {
-            const emailHtml = `
-                <h2>Payment Confirmation</h2>
-                <p>Thank you for your payment!</p>
-                <p><strong>Amount:</strong> $${amount.toFixed(2)}</p>
-                <p><strong>Description:</strong> ${description || 'Style Consultation'}</p>
-                <p><strong>Transaction ID:</strong> ${paymentResult.result.payment.id}</p>
-                <p>We look forward to working with you!</p>
-                <p>Best,<br>Adria Cross</p>
-            `;
-            sendEmail(customerEmail, 'Payment Confirmation - Adria Cross', emailHtml)
-                .catch(err => console.error('Payment confirmation email failed:', err));
-        }
+        sendEmail(value.customerEmail, 'Payment Confirmation - Adria Cross', `
+            <h2>Payment Confirmation</h2>
+            <p>Thank you for your payment!</p>
+            <p><strong>Amount:</strong> $${service.price.toFixed(2)}</p>
+            <p><strong>Service:</strong> ${escapeHtml(service.name)}</p>
+            <p><strong>Transaction ID:</strong> ${escapeHtml(payment.id)}</p>
+            <p>We look forward to working with you!</p>
+            <p>Best,<br>Adria Cross</p>`);
+        sendEmail(ADMIN_EMAIL, `Payment received: ${service.name}`, `<p><strong>${escapeHtml(value.customerEmail)}</strong> paid $${service.price.toFixed(2)} for ${escapeHtml(service.name)}.</p>`);
 
-        res.json({
-            success: true,
-            paymentId: paymentResult.result.payment.id,
-            status: paymentResult.result.payment.status
-        });
-
+        res.json({ success: true, paymentId: payment.id, status: payment.status });
     } catch (err) {
-        console.error('Payment Error:', err);
-        res.status(500).json({
-            error: 'Payment failed',
-            details: err.result?.errors || err.message
-        });
+        logger.error('Payment Error:', { message: err.message, errors: err.result?.errors });
+        res.status(502).json({ error: 'Payment failed. Your card was not charged. Please check your details and try again.' });
     }
 });
 
-// Create and send an invoice
-app.post('/api/invoices/create', isAuthenticated, async (req, res) => {
-    if (!invoicesApi || !customersApi) {
+// Create and send an invoice (admin)
+app.post('/api/invoices/create', requireAdmin, async (req, res) => {
+    if (!invoicesApi || !customersApi || !ordersApi || !process.env.SQUARE_LOCATION_ID) {
         return res.status(503).json({ error: 'Invoice creation not available' });
     }
 
+    const { error, value } = Joi.object({
+        customerEmail: Joi.string().email().required(),
+        customerName: Joi.string().max(100).allow(''),
+        amount: Joi.number().positive().max(100000).required(),
+        description: Joi.string().max(1000).required(),
+        dueDate: Joi.string().pattern(DATE_RE).allow('')
+    }).validate(req.body, { stripUnknown: true });
+    if (error) return res.status(400).json({ error: error.details[0].message });
+
     try {
-        const { customerEmail, customerName, amount, description, dueDate } = req.body;
-
-        if (!customerEmail || !amount || !description) {
-            return res.status(400).json({ error: 'Missing required fields' });
-        }
-
-        // Create or find customer
+        const { customerEmail, customerName, amount, description, dueDate } = value;
         let customerId;
-        try {
-            const searchResult = await customersApi.searchCustomers({
-                query: {
-                    filter: {
-                        emailAddress: { exact: customerEmail }
-                    }
-                }
-            });
-
-            if (searchResult.result.customers && searchResult.result.customers.length > 0) {
-                customerId = searchResult.result.customers[0].id;
-            } else {
-                const createResult = await customersApi.createCustomer({
-                    emailAddress: customerEmail,
-                    givenName: customerName || 'Client'
-                });
-                customerId = createResult.result.customer.id;
-            }
-        } catch (customerErr) {
-            console.error('Customer creation error:', customerErr);
-            return res.status(500).json({ error: 'Failed to create customer' });
+        const searchResult = await customersApi.searchCustomers({
+            query: { filter: { emailAddress: { exact: customerEmail } } }
+        });
+        if (searchResult.result.customers && searchResult.result.customers.length > 0) {
+            customerId = searchResult.result.customers[0].id;
+        } else {
+            const createResult = await customersApi.createCustomer({ emailAddress: customerEmail, givenName: customerName || 'Client' });
+            customerId = createResult.result.customer.id;
         }
 
-        const idempotencyKey = `inv_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        const idempotencyKey = crypto.randomUUID();
+        // Square invoices need an order that carries the amount.
+        const orderResult = await squareOrder(amount, description, customerId);
 
-        // Create the invoice
         const invoiceResult = await invoicesApi.createInvoice({
             invoice: {
                 locationId: process.env.SQUARE_LOCATION_ID,
-                primaryRecipient: { customerId: customerId },
+                orderId: orderResult,
+                primaryRecipient: { customerId },
                 paymentRequests: [{
                     requestType: 'BALANCE',
                     dueDate: dueDate || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
                     automaticPaymentSource: 'NONE'
                 }],
+                deliveryMethod: 'EMAIL',
+                acceptedPaymentMethods: { card: true, squareGiftCard: false, bankAccount: false, buyNowPayLater: false, cashAppPay: false },
                 invoiceNumber: `ACE-${Date.now()}`,
                 title: 'Style Consultation Services',
-                description: description,
-                scheduledAt: new Date().toISOString()
+                description
             },
-            idempotencyKey: idempotencyKey
+            idempotencyKey
         });
 
-        const invoiceId = invoiceResult.result.invoice.id;
-        const invoiceVersion = invoiceResult.result.invoice.version;
+        const invoice = invoiceResult.result.invoice;
+        await invoicesApi.publishInvoice(invoice.id, { version: invoice.version, idempotencyKey: crypto.randomUUID() });
 
-        // Publish (send) the invoice
-        await invoicesApi.publishInvoice(invoiceId, {
-            version: invoiceVersion,
-            idempotencyKey: `pub_${idempotencyKey}`
-        });
-
-        res.json({
-            success: true,
-            invoiceId: invoiceId,
-            invoiceNumber: invoiceResult.result.invoice.invoiceNumber,
-            status: 'SENT'
-        });
-
+        res.json({ success: true, invoiceId: invoice.id, invoiceNumber: invoice.invoiceNumber, status: 'SENT' });
     } catch (err) {
-        console.error('Invoice Error:', err);
-        res.status(500).json({
-            error: 'Invoice creation failed',
-            details: err.result?.errors || err.message
-        });
+        logger.error('Invoice Error:', { message: err.message, errors: err.result?.errors });
+        res.status(502).json({ error: 'Invoice creation failed', details: err.result?.errors?.[0]?.detail || err.message });
     }
 });
 
-// List invoices (admin only)
-app.get('/api/invoices', isAuthenticated, async (req, res) => {
-    if (!invoicesApi) {
-        return res.status(503).json({ error: 'Invoice listing not available' });
-    }
+async function squareOrder(amount, description, customerId) {
+    const result = await ordersApi.createOrder({
+        order: {
+            locationId: process.env.SQUARE_LOCATION_ID,
+            customerId,
+            lineItems: [{ name: description.slice(0, 500), quantity: '1', basePriceMoney: { amount: BigInt(Math.round(amount * 100)), currency: 'USD' } }]
+        },
+        idempotencyKey: crypto.randomUUID()
+    });
+    return result.result.order.id;
+}
 
-    if (!process.env.SQUARE_LOCATION_ID) {
-        return res.status(503).json({ error: 'SQUARE_LOCATION_ID not configured' });
+// List invoices (admin)
+app.get('/api/invoices', requireAdmin, async (req, res) => {
+    if (!invoicesApi || !process.env.SQUARE_LOCATION_ID) {
+        return res.json({ invoices: [], notConfigured: true });
     }
 
     try {
         const result = await invoicesApi.listInvoices(process.env.SQUARE_LOCATION_ID, undefined, 50);
-
         const invoices = (result.result?.invoices || []).map(inv => ({
             id: inv.id,
             invoiceNumber: inv.invoiceNumber,
@@ -2536,198 +2114,224 @@ app.get('/api/invoices', isAuthenticated, async (req, res) => {
             createdAt: inv.createdAt,
             publicUrl: inv.publicUrl
         }));
-
         res.json({ invoices });
-
     } catch (err) {
-        logger.error('List Invoices Error:', {
-            message: err.message,
-            errors: err.result?.errors,
-            stack: err.stack
-        });
-        res.status(500).json({
-            error: 'Failed to list invoices',
-            details: err.result?.errors?.[0]?.detail || err.message
-        });
+        logger.error('List Invoices Error:', { message: err.message, errors: err.result?.errors });
+        res.status(502).json({ error: 'Failed to list invoices', details: err.result?.errors?.[0]?.detail || err.message });
     }
 });
 
-// Create a Square Payment Link (professional checkout page)
-// Note: No auth required - accessible for customer-initiated purchases
-app.post('/api/payments/checkout', async (req, res) => {
-    if (!checkoutApi) {
-        return res.status(503).json({ error: 'Checkout not available' });
+// Square-hosted checkout for a catalog service. The browser is redirected to Square;
+// nothing is emailed to the address typed in, so this can't be used to send mail.
+app.post('/api/payments/checkout', paymentLimiter, async (req, res) => {
+    if (!checkoutApi || !process.env.SQUARE_LOCATION_ID) {
+        return res.status(503).json({ error: 'Online checkout is not available right now. Please email adria@adriacrossedit.com to book.' });
     }
 
-    if (!process.env.SQUARE_LOCATION_ID) {
-        return res.status(503).json({ error: 'SQUARE_LOCATION_ID not configured' });
-    }
+    const { error, value } = Joi.object({
+        serviceId: Joi.string().required(),
+        customerEmail: Joi.string().email().max(254).required(),
+        customerName: Joi.string().max(100).allow('')
+    }).validate(req.body, { stripUnknown: true });
+    if (error) return res.status(400).json({ error: error.details[0].message });
+
+    const service = lookupService(value.serviceId);
+    if (!service) return res.status(400).json({ error: 'Unknown service.' });
 
     try {
-        const { amount, description, customerEmail, customerName } = req.body;
-
-        if (!amount || !description) {
-            return res.status(400).json({ error: 'Missing required fields: amount, description' });
-        }
-
-        if (!customerEmail) {
-            return res.status(400).json({ error: 'Missing required field: customerEmail' });
-        }
-
-        // Create payment link using quickPay (simpler than creating order first)
-        const idempotencyKey = `payment_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
-
-        const paymentLinkData = {
-            idempotencyKey: idempotencyKey,
-            description: description,
+        const paymentLinkResult = await checkoutApi.createPaymentLink({
+            idempotencyKey: crypto.randomUUID(),
+            description: service.name,
             quickPay: {
-                name: description,
+                name: service.name,
                 locationId: process.env.SQUARE_LOCATION_ID,
-                priceMoney: {
-                    amount: Math.round(amount * 100), // Convert to cents
-                    currency: 'USD'
-                }
-            }
-        };
-
-        // Add customer info if provided
-        if (customerEmail) {
-            paymentLinkData.prePopulatedData = {
-                buyerEmail: customerEmail
-            };
-        }
-
-        const paymentLinkResult = await checkoutApi.createPaymentLink(paymentLinkData);
-
-        const paymentLinkUrl = paymentLinkResult.result?.paymentLink?.url;
-        const paymentLinkId = paymentLinkResult.result?.paymentLink?.id;
-
-        if (!paymentLinkUrl) {
-            throw new Error('Square API did not return a payment link URL');
-        }
-
-        // Send payment link emails
-        const displayName = customerName || 'Valued Client';
-        const formattedAmount = `$${amount.toFixed(2)}`;
-
-        const userHtml = `
-            <h3>Payment Request</h3>
-            <p>Hi ${displayName},</p>
-            <p>Thank you for your business! A payment of <strong>${formattedAmount}</strong> is requested for:</p>
-            <p><em>${description}</em></p>
-            <p>Please click the button below to complete your payment securely through Square:</p>
-            <p style="text-align: center; margin: 30px 0;">
-                <a href="${paymentLinkUrl}" style="background: #d4a574; color: white; padding: 15px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">Pay Now - ${formattedAmount}</a>
-            </p>
-            <p>Or copy and paste this link into your browser:</p>
-            <p style="word-break: break-all; color: #666;">${paymentLinkUrl}</p>
-            <p>The payment link will expire in 24 hours.</p>
-            ${!req.isAuthenticated ? '<p><small><em>Note: If you already have an account, please <a href="/login.html">log in</a> before completing your purchase to link this payment to your account.</em></small></p>' : ''}
-            <p>Best,<br>Adria Cross</p>
-        `;
-
-        const adminHtml = `
-            <h3>Payment Link Created</h3>
-            <p><strong>Client:</strong> ${displayName} (${customerEmail})</p>
-            <p><strong>Amount:</strong> ${formattedAmount}</p>
-            <p><strong>Description:</strong> ${description}</p>
-            <p><strong>Payment Link:</strong> <a href="${paymentLinkUrl}">View Link</a></p>
-        `;
-
-        // Fire and forget email sending
-        Promise.all([
-            sendEmail(customerEmail, `Payment Request: ${description} - ${formattedAmount}`, userHtml),
-            sendEmail('adria@adriacrossedit.com', `Payment Link Created for ${displayName}`, adminHtml)
-        ]).catch(err => logger.error('Payment email sending failed', err));
-
-        res.json({
-            success: true,
-            checkoutUrl: paymentLinkUrl,
-            paymentLinkId: paymentLinkId
+                priceMoney: { amount: BigInt(service.price * 100), currency: 'USD' }
+            },
+            prePopulatedData: { buyerEmail: value.customerEmail },
+            checkoutOptions: { redirectUrl: `${baseUrl(req)}/services.html?payment=complete` }
         });
 
+        const checkoutUrl = paymentLinkResult.result?.paymentLink?.url;
+        if (!checkoutUrl) throw new Error('Square API did not return a payment link URL');
+
+        res.json({ success: true, checkoutUrl });
     } catch (err) {
-        logger.error('Payment Link Error:', {
-            message: err.message,
-            errors: err.result?.errors,
-            stack: err.stack
-        });
-        res.status(500).json({
-            error: 'Payment link creation failed',
-            details: err.result?.errors?.[0]?.detail || err.message
-        });
+        logger.error('Payment Link Error:', { message: err.message, errors: err.result?.errors });
+        res.status(502).json({ error: 'Could not start checkout. Please try again or email adria@adriacrossedit.com.' });
     }
 });
 
-/**
- * @openapi
- * /api/square/webhook:
- *   post:
- *     summary: Handle Square webhook notifications
- *     tags: [Payments]
- *     responses:
- *       200:
- *         description: Webhook received
- */
-app.post('/api/square/webhook', (req, res) => {
-    // Square webhook signatures should be verified in production
-    const event = req.body;
-    logger.info(`Received Square Webhook: ${event.type}`, { eventId: event.id });
+// Admin: custom-amount payment link emailed to a client (the "Invoices" tab).
+app.post('/api/admin/payment-link', requireAdmin, async (req, res) => {
+    if (!checkoutApi || !process.env.SQUARE_LOCATION_ID) {
+        return res.status(503).json({ error: 'Square is not connected yet. Add the Square settings in Render.' });
+    }
+    const { error, value } = Joi.object({
+        amount: Joi.number().positive().max(100000).required(),
+        description: Joi.string().trim().max(500).required(),
+        customerEmail: Joi.string().email().max(254).required(),
+        customerName: Joi.string().max(100).allow('')
+    }).validate(req.body, { stripUnknown: true });
+    if (error) return res.status(400).json({ error: error.details[0].message });
 
-    // Process specific events (payment.updated, invoice.payment_made, etc.)
-    // For now, just acknowledge receipt
+    try {
+        const { amount, description, customerEmail } = value;
+        const cents = Math.round(amount * 100);
+        const result = await checkoutApi.createPaymentLink({
+            idempotencyKey: crypto.randomUUID(),
+            description,
+            quickPay: { name: description, locationId: process.env.SQUARE_LOCATION_ID, priceMoney: { amount: BigInt(cents), currency: 'USD' } },
+            prePopulatedData: { buyerEmail: customerEmail }
+        });
+        const checkoutUrl = result.result?.paymentLink?.url;
+        if (!checkoutUrl) throw new Error('Square API did not return a payment link URL');
+
+        const formatted = `$${(cents / 100).toFixed(2)}`;
+        const name = escapeHtml(value.customerName || 'there');
+        const sent = await sendEmail(customerEmail, `Payment Request: ${description} - ${formatted}`, `
+            <h3>Payment Request</h3>
+            <p>Hi ${name},</p>
+            <p>Thank you for your business! A payment of <strong>${formatted}</strong> is requested for:</p>
+            <p><em>${escapeHtml(description)}</em></p>
+            <p style="text-align: center; margin: 30px 0;">
+                <a href="${escapeHtml(checkoutUrl)}" style="background: #8a6a2f; color: white; padding: 15px 30px; text-decoration: none; border-radius: 5px; display: inline-block; font-weight: bold;">Pay Now - ${formatted}</a>
+            </p>
+            <p>Or copy and paste this link into your browser:</p>
+            <p style="word-break: break-all; color: #666;">${escapeHtml(checkoutUrl)}</p>
+            <p>Best,<br>Adria Cross</p>`);
+
+        res.json({ success: true, checkoutUrl, emailed: sent });
+    } catch (err) {
+        logger.error('Admin payment link error:', { message: err.message, errors: err.result?.errors });
+        res.status(502).json({ error: 'Could not create the payment link.', details: err.result?.errors?.[0]?.detail || err.message });
+    }
+});
+
+// Square webhooks must be signed with the subscription's signature key.
+app.post('/api/square/webhook', (req, res) => {
+    const signatureKey = process.env.SQUARE_WEBHOOK_SIGNATURE_KEY;
+    const notificationUrl = process.env.SQUARE_WEBHOOK_URL || `${SITE_URL}/api/square/webhook`;
+    if (!signatureKey) {
+        return res.status(503).json({ error: 'Webhook not configured' });
+    }
+    const expected = crypto.createHmac('sha256', signatureKey).update(notificationUrl + (req.rawBody || '')).digest('base64');
+    const given = String(req.get('x-square-hmacsha256-signature') || '');
+    if (given.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected))) {
+        return res.status(401).json({ error: 'Invalid signature' });
+    }
+
+    const event = req.body || {};
+    logger.info(`Received Square Webhook: ${event.type}`);
     if (event.type === 'payment.updated' || event.type === 'invoice.payment_made') {
-        const amount = event.data?.object?.payment?.amount_money?.amount || 'N/A';
-        const currency = event.data?.object?.payment?.amount_money?.currency || '';
-        sendEmail(process.env.ADMIN_EMAIL || 'adria@adriacrossedit.com', 'Square Payment Notification', `<h3>Payment Event</h3><p>Type: ${event.type}</p><p>Amount: ${amount} ${currency}</p>`).catch(err => logger.error('Admin notification failed', err));
+        const money = event.data?.object?.payment?.amount_money;
+        const amount = money ? `${(Number(money.amount) / 100).toFixed(2)} ${money.currency}` : 'N/A';
+        sendEmail(ADMIN_EMAIL, 'Square Payment Notification', `<h3>Payment Event</h3><p>Type: ${escapeHtml(event.type)}</p><p>Amount: ${escapeHtml(amount)}</p>`);
     }
     res.sendStatus(200);
 });
 
-// Serve static files with caching
+// ============================================
+// Static files, redirects and 404
+// ============================================
 const cacheOptions = {
     maxAge: '1d',
-    setHeaders: (res, path) => {
-        if (path.endsWith('.html')) {
+    index: ['index.html'],
+    setHeaders: (res, filePath) => {
+        if (filePath.endsWith('.html')) {
             res.setHeader('Cache-Control', 'public, max-age=0, must-revalidate');
-        } else if (path.match(/\.(js|css|webp|png|jpg|jpeg|gif|ico|woff|woff2)$/)) {
+        } else if (/\.(js|css)$/.test(filePath)) {
+            // Versioned with ?v=N in the HTML.
             res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        } else if (/\.(webp|png|jpe?g|gif|ico|svg|woff2?)$/.test(filePath)) {
+            res.setHeader('Cache-Control', 'public, max-age=2592000');
         }
     }
 };
 
+// Only these parts of the project folder are public. Everything else in the repo
+// (server code, logs, databases, configs, docs) must never be served.
+const PUBLIC_DIRS = ['/css/', '/js/', '/images/', '/blog/', '/clothing-matcher/', '/uploads/blog/'];
+const PUBLIC_ROOT_FILES = new Set(['/', '/robots.txt', '/manifest.json', '/sw.js', '/favicon.ico']);
+const PUBLIC_EXTENSIONS = /\.(html|css|js|png|jpe?g|webp|gif|svg|ico|woff2?)$/i;
+const isPublicPath = (p) => {
+    if (p.includes('/.') || p.includes('..')) return false;
+    if (PUBLIC_ROOT_FILES.has(p)) return true;
+    if (/^\/[a-z0-9-]+\.html$/i.test(p)) return true;
+    return PUBLIC_DIRS.some(dir => p.startsWith(dir)) && (p.endsWith('/') || PUBLIC_EXTENSIONS.test(p));
+};
+
+// Old and duplicate URLs
+app.get(['/blog', '/blog/', '/blog/index.html'], (req, res) => res.redirect(301, '/blog.html'));
+app.get('/blog/posts/:file', (req, res) => {
+    const slug = (req.params.file.match(/^([a-z0-9-]+)\.html$/) || [])[1];
+    res.redirect(301, slug ? `/blog/${slug}.html` : '/blog.html');
+});
+app.get('/favicon.ico', (req, res) => res.redirect(301, '/images/icon-152x152.png'));
+app.get('/admin', (req, res) => res.redirect(301, '/admin.html'));
+
+// Private pages should never be indexed or cached by shared caches.
+app.use(['/admin.html', '/member-portal.html', '/login.html', '/intake-form.html'], (req, res, next) => {
+    res.set('X-Robots-Tag', 'noindex, nofollow');
+    next();
+});
+
 app.use('/clothing-matcher', (req, res, next) => {
-    if (!req.session.userId) {
-        req.session.userId = `anon_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-        logger.info('Created anonymous session for clothing matcher:', { userId: req.session.userId });
+    if (!req.session.userId && !req.session.sessionId) {
+        req.session.sessionId = generateSessionId();
+    }
+    next();
+});
+app.get('/clothing-matcher', (req, res, next) => {
+    // Express ignores the trailing slash when matching, so check the raw path.
+    if (req.originalUrl.split('?')[0] === '/clothing-matcher') return res.redirect(301, '/clothing-matcher/');
+    next();
+});
+
+const staticFiles = express.static(__dirname, { ...cacheOptions, dotfiles: 'deny' });
+app.use((req, res, next) => {
+    if ((req.method === 'GET' || req.method === 'HEAD') && isPublicPath(req.path)) {
+        return staticFiles(req, res, next);
     }
     next();
 });
 
-// Blog redirect route
-app.get('/blog', (req, res) => {
-    res.redirect('/blog/index.html');
+// 404: JSON for the API, the site's 404 page for everything else
+app.use((req, res) => {
+    if (req.path.startsWith('/api/')) {
+        return res.status(404).json({ error: 'Not found' });
+    }
+    notFoundPage(res);
 });
-
-// Clothing Matcher routes
-app.get('/admin', (req, res) => res.sendFile(path.join(__dirname, 'admin.html')));
-app.get('/clothing-matcher', (req, res) => res.sendFile(path.join(__dirname, 'clothing-matcher', 'index.html')));
-
-app.use('/clothing-matcher', express.static(path.join(__dirname, 'clothing-matcher'), cacheOptions));
-app.use(express.static(path.join(__dirname), cacheOptions));
-app.use('/uploads', express.static(UPLOAD_ROOT, { maxAge: '30d' }));
 
 // Error handling middleware
 app.use((err, req, res, next) => {
     logger.error(`${err.message}\n${err.stack}`);
-    res.status(500).json({ error: 'Internal Server Error' }); // Don't expose stacks in response
+    if (res.headersSent) return next(err);
+    res.status(err.status && err.status < 500 ? err.status : 500).json({ error: err.status && err.status < 500 ? err.message : 'Internal Server Error' });
 });
 
+// Remove expired anonymous Clothing Matcher items and their images every hour.
+async function cleanupExpiredClothing() {
+    try {
+        await pool.query(`DELETE FROM stored_files WHERE kind = 'clothing' AND id::text IN (
+            SELECT image_path FROM clothing_items WHERE expires_at IS NOT NULL AND expires_at < CURRENT_TIMESTAMP)`);
+        await pool.query('DELETE FROM clothing_items WHERE expires_at IS NOT NULL AND expires_at < CURRENT_TIMESTAMP');
+    } catch (err) {
+        logger.error('Clothing cleanup failed:', err);
+    }
+}
+
+const ready = initDb();
+
 if (require.main === module) {
-    // Wait for database to be ready before accepting connections
-    dbReady.then(() => {
+    // Don't accept traffic until migrations have finished.
+    ready.then(() => {
+        setInterval(cleanupExpiredClothing, 60 * 60 * 1000).unref();
         app.listen(port, () => logger.info(`Run: http://localhost:${port}`));
+    }).catch((err) => {
+        logger.error('Fatal: database initialization failed:', err);
+        process.exit(1);
     });
 }
 
-module.exports = { app, pool };
+module.exports = { app, pool, ready };

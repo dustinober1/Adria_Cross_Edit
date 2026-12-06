@@ -1,5 +1,55 @@
 // Frontend Authentication Handler
 
+(function () {
+    'use strict';
+
+    // Google sign-in users who have not accepted the Terms of Service get
+    // 403 {error: 'tos_required'} from the API. Send them to the acceptance page.
+    const TOS_URL = '/auth/tos-acceptance';
+
+    const redirectToTos = () => {
+        if (window.location.pathname.indexOf('/auth/') === 0) return;
+        window.location.href = TOS_URL;
+    };
+
+    const checkTosRequired = async (response) => {
+        if (!response || response.status !== 403) return false;
+        try {
+            const data = await response.clone().json();
+            if (data && data.error === 'tos_required') {
+                redirectToTos();
+                return true;
+            }
+        } catch (err) {
+            // Not JSON - ignore
+        }
+        return false;
+    };
+
+    window.checkTosRequired = checkTosRequired;
+
+    // Wrap fetch once so every same-origin API call honours tos_required.
+    if (window.fetch && !window.fetch.__tosWrapped) {
+        const originalFetch = window.fetch.bind(window);
+        const wrapped = function (input, init) {
+            return originalFetch(input, init).then((response) => {
+                try {
+                    const url = typeof input === 'string' ? input : (input && input.url) || '';
+                    const isApi = url.indexOf('/api/') === 0 || url.indexOf(window.location.origin + '/api/') === 0;
+                    if (isApi && response.status === 403) {
+                        checkTosRequired(response);
+                    }
+                } catch (err) {
+                    // never break the caller
+                }
+                return response;
+            });
+        };
+        wrapped.__tosWrapped = true;
+        window.fetch = wrapped;
+    }
+})();
+
 const Auth = {
     state: {
         isAuthenticated: false,
@@ -16,10 +66,14 @@ const Auth = {
     checkStatus: async function () {
         try {
             const response = await fetch('/api/auth/status');
+            if (await window.checkTosRequired(response)) {
+                this.state.loading = false;
+                return this.state;
+            }
             const data = await response.json();
 
-            this.state.isAuthenticated = data.authenticated;
-            this.state.user = data.user;
+            this.state.isAuthenticated = !!data.authenticated;
+            this.state.user = data.user || null;
             this.state.loading = false;
 
             return this.state;
@@ -37,14 +91,19 @@ const Auth = {
         const loginSections = document.querySelectorAll('.login-required-section');
         const adminElements = document.querySelectorAll('.admin-only');
 
-        if (this.state.isAuthenticated) {
+        if (this.state.isAuthenticated && this.state.user) {
             body.classList.add('is-authenticated');
             body.classList.remove('not-authenticated');
 
-            // Update user display
+            // Update user display (built with textContent - names are user supplied)
             userDisplays.forEach(el => {
-                const name = this.state.user.displayName || this.state.user.username || 'Client';
-                el.innerHTML = `<a href="/member-portal.html" style="text-decoration:none; color:inherit;">Hi, ${name.split(' ')[0]}</a>`;
+                const name = String(this.state.user.displayName || this.state.user.username || 'Client');
+                const link = document.createElement('a');
+                link.href = '/member-portal.html';
+                link.style.textDecoration = 'none';
+                link.style.color = 'inherit';
+                link.textContent = `Hi, ${name.split(' ')[0]}`;
+                el.replaceChildren(link);
                 el.style.display = 'block';
             });
 
@@ -57,10 +116,8 @@ const Auth = {
                 }
             });
 
-            // Show content requiring login
-            loginSections.forEach(el => el.style.display = 'none'); // Hide "Please login" msg
+            loginSections.forEach(el => el.style.display = 'none');
 
-            // Admin checks
             if (this.state.user.role === 'admin') {
                 adminElements.forEach(el => el.style.display = 'block');
             }
@@ -71,17 +128,15 @@ const Auth = {
 
             userDisplays.forEach(el => el.style.display = 'none');
 
-            // Reset Auth Links
             authLinks.forEach(link => {
                 if (link.dataset.action === 'logout') {
                     link.textContent = 'Login';
-                    link.href = '/login.html'; // Client login page
+                    link.href = '/login.html';
                     link.dataset.type = 'login';
                     delete link.dataset.action;
                 }
             });
 
-            // Show login prompts
             loginSections.forEach(el => el.style.display = 'block');
             adminElements.forEach(el => el.style.display = 'none');
         }
@@ -89,7 +144,7 @@ const Auth = {
 
     setupListeners: function () {
         document.addEventListener('click', async (e) => {
-            if (e.target.matches('[data-action="logout"]') || e.target.closest('[data-action="logout"]')) {
+            if (e.target.closest('[data-action="logout"]')) {
                 e.preventDefault();
                 await this.logout();
             }
@@ -99,7 +154,6 @@ const Auth = {
         const urlParams = new URLSearchParams(window.location.search);
         if (urlParams.get('login') === 'failed') {
             this.showToast('Login failed. Please try again.', 'error');
-            // Clean URL
             window.history.replaceState({}, document.title, window.location.pathname);
         } else if (urlParams.get('login') === 'required') {
             this.showToast('Please log in to access that page.', 'info');
@@ -112,32 +166,32 @@ const Auth = {
             if (!response.ok) {
                 console.error('Logout request failed:', response.status);
             }
-            window.location.href = '/';
         } catch (error) {
             console.error('Logout failed:', error);
-            // Force reload anyway to clear client state if possible
-            window.location.href = '/';
         }
+        window.location.href = '/';
     },
 
     showToast: function (message, type = 'info') {
-        // Simple toast implementation or use existing if avail
         const toast = document.createElement('div');
         toast.className = `toast toast-${type}`;
+        toast.setAttribute('role', type === 'error' ? 'alert' : 'status');
         toast.style.position = 'fixed';
         toast.style.bottom = '20px';
         toast.style.right = '20px';
         toast.style.padding = '12px 24px';
-        toast.style.background = type === 'error' ? '#ef4444' : '#333';
+        toast.style.background = type === 'error' ? '#b91c1c' : '#333';
         toast.style.color = 'white';
         toast.style.borderRadius = '8px';
         toast.style.zIndex = '9999';
         toast.textContent = message;
 
         document.body.appendChild(toast);
-        setTimeout(() => toast.remove(), 3000);
+        setTimeout(() => toast.remove(), 4000);
     }
 };
+
+window.Auth = Auth;
 
 // Initialize on load
 document.addEventListener('DOMContentLoaded', () => {

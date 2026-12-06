@@ -1,88 +1,87 @@
-const CACHE_NAME = 'adria-cross-v4';
+const CACHE_NAME = 'adria-cross-v5';
+
+// Versioned static assets (CSS/JS are served with a 1-year immutable cache)
 const ASSETS_TO_CACHE = [
-    '/',
-    '/index.html',
-    '/contact.html',
-    '/intake-form.html',
-    '/services.html',
-    '/about.html',
-    '/blog.html',
-    '/blog/index.html',
-    '/css/landing.min.css',
-    '/js/main.min.js',
+    '/css/landing.min.css?v=3',
+    '/js/main.min.js?v=3',
+    '/js/auth.js?v=3',
     '/images/icon-152x152.png',
-    '/images/adria-hero-new.jpg',
-    // Add other critical assets here
+    '/images/icon-144x144.webp',
+    '/images/adria-hero-400.jpg',
+    '/manifest.json'
 ];
 
-// Install Event: Cache core assets
+// Never cache these (private, personalised or dynamic)
+const NEVER_CACHE = [
+    /^\/api\//,
+    /^\/auth\//,
+    /^\/admin(\.html)?(\/|$)/,
+    /^\/member-portal\.html$/,
+    /^\/login\.html$/,
+    /^\/intake-form\.html$/
+];
+
+const isNeverCache = (url) => NEVER_CACHE.some((re) => re.test(url.pathname));
+
 self.addEventListener('install', (event) => {
     event.waitUntil(
         caches.open(CACHE_NAME)
-            .then((cache) => {
-                console.log('Opened cache');
-                return cache.addAll(ASSETS_TO_CACHE);
-            })
+            .then((cache) => cache.addAll(ASSETS_TO_CACHE))
+            .then(() => self.skipWaiting())
     );
 });
 
-// Activate Event: Clean up old caches
 self.addEventListener('activate', (event) => {
     event.waitUntil(
-        caches.keys().then((cacheNames) => {
-            return Promise.all(
-                cacheNames.map((cacheName) => {
-                    if (cacheName !== CACHE_NAME) {
-                        return caches.delete(cacheName);
-                    }
-                })
-            );
-        })
+        caches.keys()
+            .then((cacheNames) => Promise.all(
+                cacheNames.map((cacheName) => (cacheName !== CACHE_NAME ? caches.delete(cacheName) : undefined))
+            ))
+            .then(() => self.clients.claim())
     );
 });
 
-// Fetch Event: Serve from cache, fall back to network
 self.addEventListener('fetch', (event) => {
-    // Skip cross-origin requests
-    if (!event.request.url.startsWith(self.location.origin)) return;
+    const request = event.request;
+    if (request.method !== 'GET') return;
 
-    // For API requests, strictly use network first (never cache appointments/intake logic)
-    if (event.request.url.includes('/api/')) {
-        return;
-    }
+    const url = new URL(request.url);
+    if (url.origin !== self.location.origin) return;
 
-    const acceptHeader = event.request.headers.get('accept') || '';
-    const isHtmlRequest = event.request.mode === 'navigate' || acceptHeader.includes('text/html');
+    // Let the browser handle private/dynamic routes directly
+    if (isNeverCache(url)) return;
 
-    // Network-first for HTML so content updates (like new blog posts) are visible immediately.
+    const acceptHeader = request.headers.get('accept') || '';
+    const isHtmlRequest = request.mode === 'navigate' || acceptHeader.includes('text/html');
+
+    // Network-first for HTML so content updates (like new blog posts) show immediately;
+    // fall back to the cached copy only when offline.
     if (isHtmlRequest) {
         event.respondWith(
-            fetch(event.request)
+            fetch(request)
                 .then((response) => {
                     if (response && response.status === 200 && response.type === 'basic') {
-                        const responseToCache = response.clone();
-                        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
+                        const copy = response.clone();
+                        caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
                     }
                     return response;
                 })
-                .catch(() => caches.match(event.request))
+                .catch(() => caches.match(request))
         );
         return;
     }
 
-    // Cache-first for static assets
+    // Cache-first for static assets (URLs are versioned with ?v=)
     event.respondWith(
-        caches.match(event.request).then((response) => {
-            if (response) return response;
-
-            return fetch(event.request).then((networkResponse) => {
-                if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
-                    return networkResponse;
+        caches.match(request).then((cached) => {
+            if (cached) return cached;
+            return fetch(request).then((response) => {
+                if (!response || response.status !== 200 || response.type !== 'basic') {
+                    return response;
                 }
-
-                const responseToCache = networkResponse.clone();
-                caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseToCache));
-                return networkResponse;
+                const copy = response.clone();
+                caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+                return response;
             });
         })
     );

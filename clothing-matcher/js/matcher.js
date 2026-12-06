@@ -26,6 +26,29 @@
     };
 
     // ============================================
+    // Safe rendering helpers
+    // ============================================
+    const esc = (value) => String(value == null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+    const toTagList = (tags) => {
+        if (Array.isArray(tags)) return tags;
+        if (typeof tags === 'string' && tags.trim()) return tags.split(',').map(t => t.trim()).filter(Boolean);
+        return [];
+    };
+
+    // The API returns a ready-to-use image_url for each item.
+    const itemImageUrl = (item) => {
+        const url = String(item.image_url || '');
+        if (/^(https:\/\/|\/(?!\/))/i.test(url)) return url;
+        return '';
+    };
+
+    // ============================================
     // DOM Elements
     // ============================================
     const elements = {
@@ -54,6 +77,9 @@
                 });
 
                 if (!response.ok) {
+                    if (response.status === 403 && typeof window.checkTosRequired === 'function') {
+                        await window.checkTosRequired(response);
+                    }
                     throw new Error(`HTTP ${response.status}: ${response.statusText}`);
                 }
 
@@ -82,6 +108,9 @@
             });
 
             if (!response.ok) {
+                if (response.status === 403 && typeof window.checkTosRequired === 'function') {
+                    await window.checkTosRequired(response);
+                }
                 let message = 'Upload failed';
                 try {
                     const error = await response.json();
@@ -143,11 +172,13 @@
 
             const notification = document.createElement('div');
             notification.className = `matcher-notification notification-${type} fade-in`;
-            notification.innerHTML = `
-                <div class="notification-content">
-                    <p>${message}</p>
-                </div>
-            `;
+            notification.setAttribute('role', type === 'error' ? 'alert' : 'status');
+            const content = document.createElement('div');
+            content.className = 'notification-content';
+            const text = document.createElement('p');
+            text.textContent = message;
+            content.appendChild(text);
+            notification.appendChild(content);
 
             document.body.appendChild(notification);
 
@@ -308,22 +339,26 @@
                 return;
             }
 
-            grid.innerHTML = appState.userItems.map(item => `
-                <div class="wardrobe-item fade-in" data-id="${item.id}">
-                    <img src="/uploads/${item.image_path}" alt="${item.category_name}" class="wardrobe-image">
+            grid.innerHTML = appState.userItems.map(item => {
+                const id = Number.parseInt(item.id, 10);
+                const category = esc(item.category_name);
+                const tags = [...toTagList(item.color_tags), ...toTagList(item.style_tags)];
+                return `
+                <div class="wardrobe-item fade-in" data-id="${id}">
+                    <img src="${esc(itemImageUrl(item))}" alt="${category}" class="wardrobe-image" loading="lazy">
                     <div class="wardrobe-info">
-                        <div class="wardrobe-category">${item.category_name}</div>
-                        ${item.brand ? `<div class="wardrobe-brand">${item.brand}</div>` : ''}
+                        <div class="wardrobe-category">${category}</div>
+                        ${item.brand ? `<div class="wardrobe-brand">${esc(item.brand)}</div>` : ''}
                         <div class="wardrobe-tags">
-                            ${item.color_tags?.map(tag => `<span class="wardrobe-tag">${tag}</span>`).join('')}
-                            ${item.style_tags?.map(tag => `<span class="wardrobe-tag">${tag}</span>`).join('')}
+                            ${tags.map(tag => `<span class="wardrobe-tag">${esc(tag)}</span>`).join('')}
                         </div>
                     </div>
-                    <button class="wardrobe-delete" onclick="app.actions.deleteItem(${item.id})" title="Delete item">
+                    <button type="button" class="wardrobe-delete" onclick="app.actions.deleteItem(${id})" title="Delete item" aria-label="Delete ${category} item">
                         ×
                     </button>
                 </div>
-            `).join('');
+            `;
+            }).join('');
         },
 
         async updateLimits() {
@@ -332,7 +367,7 @@
 
             limitsGrid.innerHTML = Object.entries(appState.limits).map(([category, limit]) => `
                 <div class="limit-item">
-                    <div class="limit-category">${category}</div>
+                    <div class="limit-category">${esc(category)}</div>
                     <div class="limit-count">
                         ${utils.formatLimitCount(limit.used, limit.limit)}
                     </div>
@@ -426,8 +461,8 @@
                     <div class="outfit-items">
                         ${outfit.items.map(item => `
                             <div class="outfit-item">
-                                <img src="/uploads/${item.image_path}" alt="${item.category_name}" class="outfit-item-image">
-                                <div class="outfit-item-label">${item.category_name}</div>
+                                <img src="${esc(itemImageUrl(item))}" alt="${esc(item.category_name)}" class="outfit-item-image">
+                                <div class="outfit-item-label">${esc(item.category_name)}</div>
                             </div>
                         `).join('')}
                     </div>
@@ -436,7 +471,7 @@
                             Match Score: <span class="match-score-value" style="color: ${scoreInfo.color}">${score}%</span>
                             <div style="color: ${scoreInfo.color}; font-weight: 600;">${scoreInfo.text}</div>
                         </div>
-                        ${outfit.occasion ? `<div class="outfit-occasion">Perfect for: ${outfit.occasion}</div>` : ''}
+                        ${outfit.occasion ? `<div class="outfit-occasion">Perfect for: ${esc(outfit.occasion)}</div>` : ''}
                     </div>
                 </div>
             `;
@@ -784,8 +819,22 @@
             // Populate categories
             this.populateCategories();
 
-            // Upload area click handler
-            uploadArea.addEventListener('click', () => fileInput.click());
+            // Upload area: mouse and keyboard access
+            uploadArea.setAttribute('role', 'button');
+            uploadArea.setAttribute('tabindex', '0');
+            uploadArea.setAttribute('aria-label', 'Choose a clothing photo to upload');
+            uploadArea.addEventListener('click', (e) => {
+                if (e.target.closest('button')) return;
+                const input = document.getElementById('fileInput');
+                if (input) input.click();
+            });
+            uploadArea.addEventListener('keydown', (e) => {
+                if ((e.key === 'Enter' || e.key === ' ') && e.target === uploadArea) {
+                    e.preventDefault();
+                    const input = document.getElementById('fileInput');
+                    if (input) input.click();
+                }
+            });
 
             // File input change handler
             fileInput.addEventListener('change', (e) => {
@@ -830,7 +879,7 @@
                 const categories = await api.getCategories();
                 categorySelect.innerHTML = '<option value="">Select category...</option>' +
                     categories.categories.map(cat =>
-                        `<option value="${cat.id}">${cat.name}</option>`
+                        `<option value="${esc(cat.id)}">${esc(cat.name)}</option>`
                     ).join('');
             } catch (error) {
                 console.error('Failed to load categories:', error);
@@ -860,8 +909,8 @@
 
             reader.onload = (e) => {
                 uploadArea.innerHTML = `
-                    <img src="${e.target.result}" style="max-width: 200px; max-height: 200px; border-radius: 8px; margin-bottom: 1rem;">
-                    <p style="font-weight: 600; margin-bottom: 0.5rem;">${file.name}</p>
+                    <img src="${e.target.result}" alt="Preview of selected clothing photo" style="max-width: 200px; max-height: 200px; border-radius: 8px; margin-bottom: 1rem;">
+                    <p style="font-weight: 600; margin-bottom: 0.5rem;">${esc(file.name)}</p>
                     <p style="font-size: 0.9rem; color: var(--text-light);">${(file.size / 1024 / 1024).toFixed(2)} MB</p>
                     <button type="button" class="btn btn-secondary" onclick="app.upload.resetUpload()" style="margin-top: 1rem;">
                         Choose Different File
@@ -943,6 +992,10 @@
     const verification = {
         initVerificationHandlers() {
             const verificationForm = document.getElementById('verificationForm');
+            // The verification UI is not on every page; skip when absent.
+            if (!verificationForm || !document.getElementById('clientEmail') || !document.getElementById('codeEntrySection')) {
+                return;
+            }
 
             verificationForm.addEventListener('submit', (e) => {
                 e.preventDefault();
@@ -1061,7 +1114,8 @@
         actions,
         state,
         touch,
-        utils
+        utils,
+        upload
     };
 
     // Initialize when DOM is ready

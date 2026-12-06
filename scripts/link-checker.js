@@ -2,6 +2,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const ROOT_DIR = path.join(__dirname, '..');
 const { URL } = require('url');
 
 // Color codes for terminal output
@@ -23,10 +24,12 @@ const filesToCheck = [
   'intake-form.html',
   'more-information.html',
   'services.html',
-  'blog/index.html',
-  'blog/posts/how-to-build-a-capsule-wardrobe.html',
-  'blog/posts/mixing-patterns-like-a-pro.html',
-  'blog/posts/seasonal-color-trends-2025.html',
+  'privacy-policy.html',
+  'terms-of-service.html',
+  'blog/how-to-build-a-capsule-wardrobe.html',
+  'blog/mixing-patterns-like-a-pro.html',
+  'blog/seasonal-color-trends-2025.html',
+  'blog/the-ultimate-guide-to-finding-your-signature-style.html',
 ];
 
 // Files/directories that should exist locally
@@ -34,8 +37,8 @@ const expectedLocalResources = [
   'manifest.json',
   'css/landing.css',
   'css/landing.min.css',
-  'js/logger.js',
-  'js/logger.min.js',
+  'js/main.js',
+  'js/main.min.js',
   'images/', // directory
 ];
 
@@ -46,6 +49,8 @@ const allowedExternalDomains = [
   'schema.org',
   'www.instagram.com',
   'instagram.com',
+  'www.facebook.com',
+  'x.com',
   'adriacrossedit.com',
   'calendar.google.com',
   'docs.google.com',
@@ -88,7 +93,15 @@ function extractLinksFromHtml(content, filePath) {
   return links;
 }
 
+// Paths served by server routes rather than files on disk.
+const SERVER_ROUTES = [/^\/?blog\.html$/, /^\/?search\.json$/, /^\/?sitemap\.xml$/, /^\/?auth\//, /^\/?api\//];
+
 function resolveRelativePath(from, to) {
+  if (to.startsWith('/')) {
+    // Root-absolute link; "/dir/" means "/dir/index.html", "/" means index.html
+    const p = to.slice(1);
+    return !p ? 'index.html' : p.endsWith('/') ? `${p}index.html` : p;
+  }
   const fromDir = path.dirname(from);
   return path.normalize(path.join(fromDir, to)).replace(/\\/g, '/');
 }
@@ -143,14 +156,15 @@ function processLinks(href, sourceFile) {
   // Internal link
   allLinks.internal.add(href);
 
-  // Remove fragment/hash for file checking
-  const [hrefPath] = href.split('#');
+  // Remove fragment/hash and query string for file checking
+  const [hrefPath] = href.split('#')[0].split('?');
 
   if (!hrefPath) return; // It's just a hash
+  if (SERVER_ROUTES.some(re => re.test(hrefPath))) return;
 
   // Resolve relative path
   const resolvedPath = resolveRelativePath(sourceFile, hrefPath);
-  const fullPath = path.join(path.dirname(__filename), resolvedPath);
+  const fullPath = path.join(ROOT_DIR, resolvedPath);
 
   // Check if file exists
   if (!checkLocalFileExists(fullPath)) {
@@ -173,7 +187,7 @@ function main() {
 
   // Process each file
   filesToCheck.forEach((file) => {
-    const filePath = path.join(__dirname, file);
+    const filePath = path.join(ROOT_DIR, file);
 
     try {
       if (!fs.existsSync(filePath)) {
@@ -213,7 +227,7 @@ function main() {
   // Check local resources
   console.log(`${colors.bold}${colors.cyan}🗂️ Local Resources Check${colors.reset}`);
   expectedLocalResources.forEach((resource) => {
-    const resourcePath = path.join(__dirname, resource);
+    const resourcePath = path.join(ROOT_DIR, resource);
     const exists = checkLocalFileExists(resourcePath);
     const icon = exists ? `${colors.green}✓${colors.reset}` : `${colors.red}✗${colors.reset}`;
     console.log(`  ${icon} ${resource}`);

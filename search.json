@@ -1,17 +1,24 @@
 [
   {
-    "title": "Closet Edit",
+    "title": "The Closet Edit",
     "category": "Service",
     "url": "/services.html#closet-edit",
-    "keywords": "closet cleanout, wardrobe detox, organization, declutter",
-    "summary": "A comprehensive review of your current wardrobe to edit, organize, and revitalize your style."
+    "keywords": "closet cleanout, wardrobe detox, organization, declutter, outfits",
+    "summary": "A 2-hour session to edit, organize, and restyle what you already own into 5–7 complete outfits."
   },
   {
-    "title": "Luxe Shopping Experience",
+    "title": "Complete Wardrobe Overhaul",
     "category": "Service",
-    "url": "/services.html#shopping",
-    "keywords": "personal shopping, personal shopper, new clothes, buying",
-    "summary": "A curated shopping trip tailored to your budget, style, and needs."
+    "url": "/services.html#wardrobe-overhaul",
+    "keywords": "wardrobe makeover, rebuild, transformation",
+    "summary": "A full, intentional wardrobe rebuild that fits your lifestyle, goals, and aesthetic."
+  },
+  {
+    "title": "One-Event Styling",
+    "category": "Service",
+    "url": "/services.html#one-event",
+    "keywords": "event, gala, special occasion, outfit",
+    "summary": "Look and feel your best for a gala, business event, or special night out."
   },
   {
     "title": "Color Analysis",
@@ -19,6 +26,20 @@
     "url": "/services.html#color-analysis",
     "keywords": "color palette, seasonal colors, best colors, skin tone",
     "summary": "Discover the colors that make you glow with a professional color analysis session."
+  },
+  {
+    "title": "Personal Shopping Experience",
+    "category": "Service",
+    "url": "/services.html#personal-shopping",
+    "keywords": "personal shopping, personal shopper, luxe shopping, new clothes, buying",
+    "summary": "An interactive styling and shopping session tailored to your budget, style, and needs."
+  },
+  {
+    "title": "The Ultimate Guide to Finding Your Signature Style",
+    "category": "Blog",
+    "url": "/blog/the-ultimate-guide-to-finding-your-signature-style.html",
+    "keywords": "signature style, personal style, three words, mood board",
+    "summary": "Stop staring at a full closet with “nothing to wear” and start dressing with confidence."
   },
   {
     "title": "How to Build a Capsule Wardrobe",
@@ -39,7 +60,7 @@
     "category": "Blog",
     "url": "/blog/seasonal-color-trends-2025.html",
     "keywords": "trends, lavender, gold, green, blue, fashion 2025",
-    "summary": "Stay ahead of the curve with this year's hottest colors and how to wear them."
+    "summary": "The 2025 edition of our color trends roundup, with tips on how to wear each shade."
   },
   {
     "title": "Virtual Styling",
@@ -52,14 +73,14 @@
     "title": "Book a Consultation",
     "category": "Contact",
     "url": "/contact.html#calendar-section",
-    "keywords": "appointment, booking, call, meet",
+    "keywords": "appointment, booking, call, meet, schedule",
     "summary": "Schedule a free 15-minute consultation to discuss your style goals."
   },
   {
-    "title": "The Ultimate Guide to Finding Your Signature Style",
-    "category": "Blog",
-    "url": "/blog/the-ultimate-guide-to-finding-your-signature-style.html",
-    "keywords": "blog, the ultimate guide to finding your signature style",
-    "summary": "Stop staring at a full closet with \"nothing to wear\" and start dressing with confidence."
+    "title": "Clothing Matcher",
+    "category": "Tool",
+    "url": "/clothing-matcher/",
+    "keywords": "outfits, wardrobe app, matching, closet",
+    "summary": "Upload your clothes and discover outfit combinations from your own wardrobe."
   }
 ]

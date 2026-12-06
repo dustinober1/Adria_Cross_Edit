@@ -4,11 +4,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Member Portal | Adria Cross Edit</title>
+    <title>Member Portal | Adria Cross</title>
+    <meta name="description" content="Manage your Adria Cross client profile, preferences and account details in the private member portal for styling clients.">
+    <meta name="robots" content="noindex, nofollow">
     <link rel="icon" href="/images/icon-152x152.png" type="image/png">
+    <link rel="apple-touch-icon" href="/images/icon-152x152.png">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js" defer></script>
-    <link rel="stylesheet" href="css/landing.min.css?v=2">
+    <link rel="stylesheet" href="/css/landing.min.css?v=3">
     <style>
         .portal-header {
             text-align: center;
@@ -16,7 +18,7 @@
         }
 
         .portal-header h1 {
-            color: var(--primary);
+            color: var(--primary-color);
             margin-bottom: 0.5rem;
         }
 
@@ -77,7 +79,7 @@
 
         .form-group input:focus {
             outline: none;
-            border-color: var(--primary);
+            border-color: var(--primary-color);
         }
 
         .form-group input[readonly] {
@@ -86,7 +88,7 @@
         }
 
         .btn-save {
-            background: var(--primary);
+            background: var(--primary-color);
             color: white;
             border: none;
             padding: 0.8rem 2rem;
@@ -107,12 +109,32 @@
         }
 
         .feature-card {
+            display: block;
             background: #fdfbf8;
-            border: 1px dashed #d4a574;
+            border: 1px solid #e8dcc8;
             padding: 1.5rem;
             border-radius: 8px;
             text-align: center;
-            opacity: 0.8;
+            color: inherit;
+            text-decoration: none;
+            transition: box-shadow 0.2s, transform 0.2s;
+        }
+
+        .feature-card:hover,
+        .feature-card:focus-visible {
+            box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+            transform: translateY(-2px);
+        }
+
+        .feature-card h3 {
+            color: #7a5c28;
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .feature-card p {
+            color: #555;
+            margin: 0;
         }
 
         .feature-icon {
@@ -124,23 +146,26 @@
 </head>
 
 <body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+
     <!-- Navigation Bar -->
     <nav class="top-nav" role="navigation" aria-label="Main navigation">
         <div class="nav-container">
             <div class="nav-logo">
-                <a href="index.html" class="has-logo">
-                    <img src="images/icon-144x144.webp" alt="Adria Cross Edit Logo" class="logo-image" loading="lazy"
+                <a href="/" class="has-logo">
+                    <img src="/images/icon-144x144.webp" alt="Adria Cross Edit Logo" class="logo-image" loading="eager"
                         width="50" height="50">
                     <span class="logo-text">Adria Cross</span>
                 </a>
             </div>
-            <button class="nav-toggle" id="navToggle">
+            <button type="button" class="nav-toggle" id="navToggle" aria-label="Toggle navigation menu" aria-expanded="false" aria-controls="navMenu">
                 <span></span><span></span><span></span>
             </button>
             <ul class="nav-menu" id="navMenu">
-                <li><a href="index.html">Home</a></li>
-                <li><a href="clothing-matcher/">Clothing Matcher</a></li>
-                <li class="auth-user-display" style="display:none; color: var(--primary); font-weight: 600;"></li>
+                <li><a href="/">Home</a></li>
+                <li><a href="/clothing-matcher/">Clothing Matcher</a></li>
+                <li><a href="/member-portal.html" class="active" aria-current="page">Member Portal</a></li>
+                <li class="auth-user-display" style="display:none; color: var(--primary-color); font-weight: 600;"></li>
                 <li><a href="#" class="auth-link" data-action="logout">Logout</a></li>
             </ul>
         </div>
@@ -157,7 +182,7 @@
             <!-- Profile Section -->
             <div class="portal-card">
                 <div class="profile-header">
-                    <img id="profile-pic" src="images/adria-profile-new.jpg" alt="Profile" class="profile-pic">
+                    <div id="profile-pic" class="profile-avatar" aria-hidden="true">?</div>
                     <div class="profile-info">
                         <h2 id="display-name">Loading...</h2>
                         <p id="user-email">...</p>
@@ -173,33 +198,33 @@
                     <div class="form-group">
                         <label for="input-email">Email Address</label>
                         <input type="email" id="input-email" readonly>
-                        <small style="color: #888;">Email cannot be changed as it is linked to your login provider.</small>
+                        <small style="color: #5f5f5f;">Email cannot be changed as it is linked to your login provider.</small>
                     </div>
                     
-                    <div id="profile-status" style="margin-bottom: 1rem; display: none;"></div>
+                    <div id="profile-status" role="status" aria-live="polite" style="margin-bottom: 1rem; display: none;"></div>
                     <button type="submit" class="btn-save">Save Changes</button>
                 </form>
             </div>
 
-            <!-- Coming Soon Section -->
+            <!-- Quick Links -->
             <div class="article-section">
-                <h2 style="text-align: center; margin-bottom: 1.5rem;">Coming Soon</h2>
+                <h2 style="text-align: center; margin-bottom: 1.5rem;">Your Styling Toolkit</h2>
                 <div class="feature-grid">
-                    <div class="feature-card">
-                        <span class="feature-icon">📅</span>
-                        <h3>Appointment History</h3>
-                        <p>View past and upcoming appointments with details.</p>
-                    </div>
-                    <div class="feature-card">
-                        <span class="feature-icon">👗</span>
-                        <h3>Digital Wardrobe</h3>
-                        <p>Advanced wardrobe management and outfit planning.</p>
-                    </div>
-                    <div class="feature-card">
-                        <span class="feature-icon">💳</span>
-                        <h3>Billing & Invoices</h3>
-                        <p>View invoices and manage payment methods.</p>
-                    </div>
+                    <a class="feature-card" href="/contact.html#calendar-section">
+                        <span class="feature-icon" aria-hidden="true">📅</span>
+                        <h3>Book a Session</h3>
+                        <p>Request a free consultation or your next styling appointment.</p>
+                    </a>
+                    <a class="feature-card" href="/clothing-matcher/">
+                        <span class="feature-icon" aria-hidden="true">👗</span>
+                        <h3>Clothing Matcher</h3>
+                        <p>Upload pieces from your closet and discover new outfit combinations.</p>
+                    </a>
+                    <a class="feature-card" href="/intake-form.html">
+                        <span class="feature-icon" aria-hidden="true">🎨</span>
+                        <h3>Color Analysis Profile</h3>
+                        <p>Booked a Color Analysis? Share your coloring, goals and photos.</p>
+                    </a>
                 </div>
             </div>
 
@@ -209,18 +234,19 @@
     <!-- Footer -->
     <footer class="site-footer" role="contentinfo">
         <div class="footer-bottom">
-            <p class="footer-copyright">© 2025 Adria Cross. All rights reserved.</p>
+            <p class="footer-copyright">&copy; <span class="js-current-year">2026</span> Adria Cross. All rights reserved.</p>
         </div>
     </footer>
 
-    <script src="js/auth.js"></script>
+    <script src="/js/main.min.js?v=3"></script>
+    <script src="/js/auth.js?v=3"></script>
     <script>
         // Portal Logic
         document.addEventListener('DOMContentLoaded', async () => {
             const auth = await Auth.checkStatus();
             
             if (!auth.isAuthenticated) {
-                window.location.href = '/index.html?login=required';
+                window.location.href = '/login.html?redirect=' + encodeURIComponent('/member-portal.html');
                 return;
             }
 
@@ -231,12 +257,23 @@
             document.getElementById('input-name').value = user.displayName || user.username || '';
             document.getElementById('input-email').value = user.email || '';
             
-            if (user.profilePicture) {
-                document.getElementById('profile-pic').src = user.profilePicture;
+            // Neutral initials avatar (or the user's own provider photo)
+            const avatar = document.getElementById('profile-pic');
+            const initial = String(user.displayName || user.username || 'U').trim().charAt(0).toUpperCase() || 'U';
+            avatar.textContent = initial;
+            const picture = String(user.profilePicture || '');
+            if (/^https:\/\//i.test(picture)) {
+                const img = document.createElement('img');
+                img.src = picture;
+                img.alt = '';
+                img.className = 'profile-avatar';
+                img.width = 100;
+                img.height = 100;
+                img.referrerPolicy = 'no-referrer';
+                img.onerror = () => img.replaceWith(avatar);
+                avatar.replaceWith(img);
             } else {
-                // Generate initial avatar
-                const initial = (user.displayName || user.username || 'U')[0].toUpperCase();
-                document.getElementById('profile-pic').src = `https://ui-avatars.com/api/?name=${initial}&background=c19a5d&color=fff`;
+                avatar.textContent = initial;
             }
 
             // Handle Form Submit
@@ -258,8 +295,11 @@
                         })
                     });
 
+                    if (res.status === 403 && window.checkTosRequired && await window.checkTosRequired(res)) {
+                        return;
+                    }
                     if (res.ok) {
-                        status.innerHTML = '<span style="color: green;">✓ Profile updated successfully</span>';
+                        status.innerHTML = '<span style="color: #1b5e20;">✓ Profile updated successfully</span>';
                         status.style.display = 'block';
                         // Update global auth state
                         await Auth.checkStatus();
@@ -270,7 +310,7 @@
                         throw new Error('Update failed');
                     }
                 } catch (err) {
-                    status.innerHTML = '<span style="color: red;">❌ Failed to update profile</span>';
+                    status.innerHTML = '<span style="color: #b91c1c;">❌ Failed to update profile</span>';
                     status.style.display = 'block';
                 } finally {
                     btn.disabled = false;

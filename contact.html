@@ -7,39 +7,35 @@
     <!-- Security Headers -->
     <meta http-equiv="X-Content-Type-Options" content="nosniff">
     <meta name="referrer" content="strict-origin-when-cross-origin">
-    <meta name="description"
-        content="Contact Adria Cross for personal styling services. Book a no cost consultation to discuss your styling goals and find the perfect service for you.">
     <meta name="keywords"
         content="contact stylist, book consultation, fashion advice, style consultation, personal stylist contact">
     <meta name="author" content="Adria Cross">
+    <link rel="icon" href="/images/icon-152x152.png" type="image/png">
+    <link rel="apple-touch-icon" href="/images/icon-152x152.png">
+    <title>Contact Adria Cross | Book a Free Style Consultation</title>
+    <meta name="description" content="Contact Adria Cross for personal styling services. Book a free consultation to discuss your style goals and find the right service for you.">
     <meta name="robots" content="index, follow">
     <link rel="canonical" href="https://www.adriacrossedit.com/contact.html">
-    <link rel="icon" href="/images/icon-152x152.png" type="image/png">
-    <title>Contact Adria Cross | Book Free Style Consultation - Personal Stylist</title>
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website">
     <meta property="og:url" content="https://www.adriacrossedit.com/contact.html">
-    <meta property="og:title" content="Contact Adria Cross | Book Free Style Consultation - Personal Stylist">
-    <meta property="og:description"
-        content="Contact Adria Cross for personal styling services. Book a no cost consultation to discuss your styling goals and find the perfect service for you.">
+    <meta property="og:title" content="Contact Adria Cross | Book a Free Style Consultation">
+    <meta property="og:description" content="Contact Adria Cross for personal styling services. Book a free consultation to discuss your style goals and find the right service for you.">
     <meta property="og:image" content="https://www.adriacrossedit.com/images/adria-extra-new.jpg">
     <!-- Twitter -->
-    <meta property="twitter:card" content="summary_large_image">
-    <meta property="twitter:url" content="https://www.adriacrossedit.com/contact.html">
-    <meta property="twitter:title" content="Contact Adria Cross | Book Free Style Consultation - Personal Stylist">
-    <meta property="twitter:description"
-        content="Contact Adria Cross for personal styling services. Book a no cost consultation to discuss your styling goals and find the perfect service for you.">
-    <meta property="twitter:image" content="https://www.adriacrossedit.com/images/adria-extra-new.jpg">
-    <link rel="manifest" href="manifest.json">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Contact Adria Cross | Book a Free Style Consultation">
+    <meta name="twitter:description" content="Contact Adria Cross for personal styling services. Book a free consultation to discuss your style goals and find the right service for you.">
+    <meta name="twitter:image" content="https://www.adriacrossedit.com/images/adria-extra-new.jpg">
+    <link rel="manifest" href="/manifest.json">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js" defer></script>
-    <link rel="stylesheet" href="css/landing.min.css?v=2">
+    <link rel="stylesheet" href="/css/landing.min.css?v=3">
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-KY9029WBWZ"></script>
     <script>
-        window.dataLayer = window.dataLayer
+        window.dataLayer = window.dataLayer || [];
         function gtag() { dataLayer.push(arguments); }
         gtag('js', new Date());
         gtag('config', 'G-KY9029WBWZ');
@@ -66,7 +62,7 @@
         .btn {
             width: 100%;
             padding: 1rem;
-            background: linear-gradient(135deg, #d4a574 0%, #c19a5d 100%);
+            background: linear-gradient(135deg, #8a6a2f 0%, #7a5c28 100%);
             color: white;
             border: none;
             border-radius: 10px;
@@ -109,7 +105,7 @@
     }
     </script>
 
-    <!-- FAQ Schema for Rich Snippets -->
+    <!-- FAQ Schema for Rich Snippets (must match the visible FAQ below) -->
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",
@@ -128,15 +124,23 @@
           "name": "How do I prepare for a Closet Edit?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Set aside a couple of hours, wear something comfortable, and be open to letting go of what no longer serves you. I'll handle the rest."
+            "text": "Create two piles: “Love/Wear Often” and “Don’t Wear/Unsure.” Have your favorite pieces visible."
           }
         },
         {
           "@type": "Question",
-          "name": "What areas do you serve?",
+          "name": "What if I need to cancel or reschedule?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "In-person services are available locally; travel fees apply beyond 30 miles. Virtual sessions are available worldwide."
+            "text": "Please provide 24 hours notice for any cancellations or rescheduling requests."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Is the consultation really free?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Yes! The 15-minute intro call is completely complimentary to see if we’re a good fit."
           }
         }
       ]
@@ -152,26 +156,28 @@
     <nav class="top-nav" role="navigation" aria-label="Main navigation">
         <div class="nav-container">
             <div class="nav-logo">
-                <a href="index.html" class="has-logo">
-                    <img src="images/icon-144x144.webp" alt="Adria Cross Edit Logo" class="logo-image" loading="lazy"
+                <a href="/" class="has-logo">
+                    <img src="/images/icon-144x144.webp" alt="Adria Cross Edit Logo" class="logo-image" loading="eager"
                         width="50" height="50">
                     <span class="logo-text">Adria Cross</span>
                 </a>
             </div>
-            <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation menu" aria-expanded="false">
+            <button type="button" class="nav-toggle" id="navToggle" aria-label="Toggle navigation menu" aria-expanded="false"
+                aria-controls="navMenu">
                 <span></span>
                 <span></span>
                 <span></span>
             </button>
             <ul class="nav-menu" id="navMenu">
-                <li><a href="index.html">Home</a></li>
-                <li><a href="about.html">About</a></li>
-                <li><a href="services.html">Services</a></li>
-                <li><a href="blog.html">Blog</a></li>
-                <li><a href="clothing-matcher/">Clothing Matcher</a></li>
-                <li><a href="contact.html" class="active">Contact</a></li>
-                <li class="auth-user-display" style="display:none; color: var(--primary); font-weight: 600;"></li>
+                <li><a href="/">Home</a></li>
+                <li><a href="/about.html">About</a></li>
+                <li><a href="/services.html">Services</a></li>
+                <li><a href="/blog.html">Blog</a></li>
+                <li><a href="/clothing-matcher/">Clothing Matcher</a></li>
+                <li><a href="/contact.html" class="active" aria-current="page">Contact</a></li>
+                <li class="auth-user-display" style="display:none; color: var(--primary-color); font-weight: 600;"></li>
                 <li><a href="/login.html" class="auth-link" data-type="login">Login</a></li>
+                <li><button type="button" class="search-btn search-trigger" aria-label="Open search">🔍</button></li>
             </ul>
         </div>
     </nav>
@@ -182,35 +188,36 @@
 
             <div class="article-section">
                 <div style="text-align: center; margin-bottom: 2rem;">
-                    <img src="images/adria-extra-new.jpg" alt="Contact Adria Cross"
-                        style="max-width: 100%; height: auto; border-radius: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.1);">
+                    <img src="/images/adria-extra-800.jpg" alt="Adria Cross, personal stylist" class="content-image"
+                        width="800" height="1199">
                 </div>
                 <h2>Get in Touch</h2>
                 <p>Ready to transform your wardrobe and feel confident in your style? I'd love to hear from you!</p>
             </div>
 
             <div class="article-section" id="appointment-section">
-                <h2>Custom Style Consultation Booking</h2>
+                <h2 id="calendar-section">Custom Style Consultation Booking</h2>
                 <p>Select your preferred date and time below to request a free 15-minute consultation.</p>
 
                 <div id="booking-form-container" class="content-card">
                     <form id="custom-booking-form">
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                        <div class="booking-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
                             <div class="form-group">
                                 <label for="booking-name"
                                     style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Full Name</label>
-                                <input type="text" id="booking-name" name="name" required placeholder="Your name">
+                                <input type="text" id="booking-name" name="name" required autocomplete="name"
+                                    placeholder="Your name">
                             </div>
                             <div class="form-group">
                                 <label for="booking-email"
                                     style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Email
                                     Address</label>
-                                <input type="email" id="booking-email" name="email" required
+                                <input type="email" id="booking-email" name="email" required autocomplete="email"
                                     placeholder="hello@example.com">
                             </div>
                         </div>
 
-                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
+                        <div class="booking-grid" style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-bottom: 1.5rem;">
                             <div class="form-group">
                                 <label for="booking-service"
                                     style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Interested
@@ -218,9 +225,11 @@
                                 <select id="booking-service" name="service"
                                     style="width: 100%; padding: 0.8rem; border: 2px solid #e8e8e8; border-radius: 10px; font-family: inherit;">
                                     <option value="consultation">Free 15-Min Consult</option>
-                                    <option value="closet-edit">The Closet Edit</option>
-                                    <option value="color-analysis">In-Person Color Analysis</option>
-                                    <option value="luxe-shopping">Luxe Shopping Experience</option>
+                                    <option value="closet-edit">The Closet Edit — 2 Hours</option>
+                                    <option value="wardrobe-overhaul">Complete Wardrobe Overhaul</option>
+                                    <option value="one-event">One-Event Styling</option>
+                                    <option value="color-analysis">Color Analysis</option>
+                                    <option value="luxe-shopping">Personal Shopping Experience</option>
                                     <option value="other">Other / General Inquiry</option>
                                 </select>
                             </div>
@@ -232,6 +241,16 @@
                             </div>
                         </div>
 
+                        <div class="available-dates" id="available-dates" hidden>
+                            <p class="available-dates-label" id="available-dates-label">Next available dates</p>
+                            <div class="date-chips" id="date-chips" role="group" aria-labelledby="available-dates-label"></div>
+                            <p class="no-availability" id="no-availability" hidden>
+                                There are no online openings right now. Please email
+                                <a href="mailto:adria@adriacrossedit.com?subject=Consultation%20request">adria@adriacrossedit.com</a>
+                                and I'll find a time that works for you.
+                            </p>
+                        </div>
+
                         <div class="form-group" style="margin-bottom: 1.5rem;">
                             <label for="booking-time"
                                 style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Preferred Time</label>
@@ -241,151 +260,297 @@
                             </select>
                         </div>
 
+                        <div class="request-anyway" id="request-anyway-box" style="margin: -0.5rem 0 1.5rem 0;">
+                            <p id="request-anyway-note" style="margin-bottom: 0.4rem; color: #444;" hidden></p>
+                            <label for="request-anyway" style="display: inline-flex; align-items: center; gap: 0.5rem; font-weight: 600; cursor: pointer; color: #7a5c28;">
+                                <input type="checkbox" id="request-anyway" name="request_anyway" style="width: 1.1rem; height: 1.1rem;">
+                                Don't see a time that works? Request this date anyway
+                            </label>
+                        </div>
+
                         <div class="form-group" style="margin-bottom: 2rem;">
                             <label for="booking-message"
-                                style="display: block; margin-bottom: 0.5rem; font-weight: 600;">Style Goals
-                                (Optional)</label>
-                            <textarea id="booking-message" name="message" rows="3"
+                                style="display: block; margin-bottom: 0.5rem; font-weight: 600;"><span id="booking-message-label">Style Goals
+                                (Optional)</span></label>
+                            <p id="booking-message-hint" class="muted-note" style="margin: 0 0 0.5rem 0;" hidden>Tell Adria which
+                                times work for you (at least 10 characters).</p>
+                            <textarea id="booking-message" name="message" rows="3" aria-describedby="booking-message-hint"
                                 placeholder="Tell me a bit about what you're looking for..."
                                 style="width: 100%; padding: 0.8rem; border: 2px solid #e8e8e8; border-radius: 10px; font-family: inherit;"></textarea>
                         </div>
 
                         <button type="submit" id="submit-booking" class="btn"
-                            aria-label="Submit your appointment request"
-                            style="background: linear-gradient(135deg, #d4a574 0%, #c19a5d 100%); color: white; padding: 1.2rem; font-size: 1.1rem; border-radius: 12px; border: none; font-weight: 700; width: 100%; cursor: pointer; transition: all 0.3s;">
+                            style="background: linear-gradient(135deg, #8a6a2f 0%, #7a5c28 100%); color: white; padding: 1.2rem; font-size: 1.1rem; border-radius: 12px; border: none; font-weight: 700; width: 100%; cursor: pointer; transition: all 0.3s;">
                             Request Appointment
                         </button>
                     </form>
-                    <div id="booking-status"
+                    <div id="booking-status" role="status" aria-live="polite"
                         style="margin-top: 1.5rem; text-align: center; display: none; padding: 1rem; border-radius: 8px;">
                     </div>
                 </div>
             </div>
 
             <script>
-                const dateInput = document.getElementById('booking-date');
-                const timeSelect = document.getElementById('booking-time');
-                const serviceSelect = document.getElementById('booking-service');
-                const dateGroup = document.getElementById('booking-date').closest('.form-group');
-                const timeGroup = document.getElementById('booking-time').closest('.form-group');
-
-                // Toggle Date/Time based on Service Selection
-                serviceSelect.addEventListener('change', (e) => {
-                    const isOther = e.target.value === 'other';
-                    if (isOther) {
-                        dateGroup.style.display = 'none';
-                        timeGroup.style.display = 'none';
-                        dateInput.required = false;
-                        timeSelect.required = false;
-                    } else {
-                        dateGroup.style.display = 'block';
-                        timeGroup.style.display = 'block';
-                        dateInput.required = true;
-                        timeSelect.required = true;
-                    }
-                });
-
-                dateInput.addEventListener('change', async () => {
-                    const date = dateInput.value;
-                    if (!date) return;
-                    timeSelect.innerHTML = '<option value="">Checking availability...</option>';
-
-                    try {
-                        const response = await fetch(`/api/available-slots?date=${date}`);
-                        const slots = await response.json();
-
-                        if (slots.length === 0) {
-                            timeSelect.innerHTML = '<option value="">No slots available for this date</option>';
-                        } else {
-                            timeSelect.innerHTML = '<option value="">Select a time slot</option>' +
-                                slots.map(s => `<option value="${s}">${s}</option>`).join('');
-                        }
-                    } catch (error) {
-                        timeSelect.innerHTML = '<option value="">Error loading slots</option>';
-                    }
-                });
-
-                document.getElementById('custom-booking-form').addEventListener('submit', async (e) => {
-                    e.preventDefault();
-                    const form = e.target;
+                (function () {
+                    const form = document.getElementById('custom-booking-form');
+                    const dateInput = document.getElementById('booking-date');
+                    const timeSelect = document.getElementById('booking-time');
+                    const serviceSelect = document.getElementById('booking-service');
+                    const dateGroup = dateInput.closest('.form-group');
+                    const timeGroup = timeSelect.closest('.form-group');
+                    const datesBox = document.getElementById('available-dates');
+                    const datesLabel = document.getElementById('available-dates-label');
+                    const chipsEl = document.getElementById('date-chips');
+                    const noAvailability = document.getElementById('no-availability');
                     const statusDiv = document.getElementById('booking-status');
                     const submitBtn = document.getElementById('submit-booking');
-                    const isOther = form.elements['service'].value === 'other';
+                    const requestBox = document.getElementById('request-anyway-box');
+                    const requestCheckbox = document.getElementById('request-anyway');
+                    const requestNote = document.getElementById('request-anyway-note');
+                    const messageInput = document.getElementById('booking-message');
+                    const messageLabel = document.getElementById('booking-message-label');
+                    const messageHint = document.getElementById('booking-message-hint');
+                    const REQUEST_TIMES = ['9:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '1:00 PM',
+                        '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM'];
+                    let hasAvailabilityData = false;
+                    let requestMode = false;
 
-                    submitBtn.disabled = true;
-                    submitBtn.textContent = 'Submitting Request...';
-                    statusDiv.style.display = 'none';
+                    const submitLabel = () => (requestMode ? 'Send Request' : 'Request Appointment');
 
-                    const formData = {
-                        name: form.elements['name'].value,
-                        email: form.elements['email'].value,
-                        service: form.elements['service'].value,
-                        date: isOther ? new Date().toISOString().split('T')[0] : form.elements['date'].value,
-                        time: isOther ? 'General Inquiry' : form.elements['time'].value,
-                        message: form.elements['message'].value
+                    const showRequestNote = (text) => {
+                        requestNote.textContent = text || '';
+                        requestNote.hidden = !text;
                     };
 
-                    if (window.validateEmail && !window.validateEmail(formData.email)) {
-                        statusDiv.style.backgroundColor = '#f8d7da';
-                        statusDiv.style.color = '#721c24';
-                        statusDiv.textContent = 'Please enter a valid email address.';
-                        statusDiv.style.display = 'block';
-                        submitBtn.disabled = false;
-                        submitBtn.textContent = 'Request Appointment';
-                        return;
-                    }
+                    const localISODate = (d) => {
+                        const pad = (n) => String(n).padStart(2, '0');
+                        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+                    };
 
-                    try {
-                        const response = await fetch('/api/appointments', {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify(formData)
+                    const formatDate = (iso) => {
+                        const d = new Date(`${iso}T00:00:00`);
+                        if (Number.isNaN(d.getTime())) return iso;
+                        return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+                    };
+
+                    const setTimeOptions = (placeholder, slots) => {
+                        timeSelect.replaceChildren(new Option(placeholder, ''));
+                        (slots || []).forEach(slot => timeSelect.add(new Option(slot, slot)));
+                    };
+
+                    const markChip = (date) => {
+                        chipsEl.querySelectorAll('.date-chip').forEach(chip => {
+                            chip.setAttribute('aria-pressed', chip.dataset.date === date ? 'true' : 'false');
                         });
+                    };
 
-                        const result = await response.json();
+                    const showStatus = (message, ok) => {
+                        statusDiv.style.backgroundColor = ok ? '#d4edda' : '#f8d7da';
+                        statusDiv.style.color = ok ? '#155724' : '#721c24';
+                        statusDiv.textContent = message;
+                        statusDiv.style.display = 'block';
+                    };
 
-                        if (response.ok) {
-                            statusDiv.style.backgroundColor = '#d4edda';
-                            statusDiv.style.color = '#155724';
-                            statusDiv.textContent = isOther ?
-                                'Success! Adria will be in contact soon.' :
-                                'Appointment requested! A confirmation email has been sent.';
-                            statusDiv.style.display = 'block';
+                    const setRequestMode = (on) => {
+                        requestMode = on;
+                        requestCheckbox.checked = on;
+                        const today = localISODate(new Date());
+                        const tomorrow = new Date();
+                        tomorrow.setDate(tomorrow.getDate() + 1);
+                        dateInput.setAttribute('min', on ? localISODate(tomorrow) : today);
+                        timeSelect.required = !on && serviceSelect.value !== 'other';
+                        messageInput.required = on;
+                        messageHint.hidden = !on;
+                        messageLabel.textContent = on ? 'Message (required)' : 'Style Goals (Optional)';
+                        messageInput.placeholder = on
+                            ? 'Tell Adria which days and times work for you...'
+                            : "Tell me a bit about what you're looking for...";
+                        submitBtn.textContent = submitLabel();
+                        if (on) {
+                            timeSelect.replaceChildren(new Option('Any time', ''));
+                            REQUEST_TIMES.forEach(t => timeSelect.add(new Option(t, t)));
+                        } else if (dateInput.value) {
+                            loadSlots(dateInput.value);
+                        } else {
+                            setTimeOptions('Select a date first');
+                        }
+                    };
 
-                            // Analytics: Track Conversion
-                            if (typeof gtag === 'function') {
-                                gtag('event', 'generate_lead', {
-                                    'event_category': 'form',
-                                    'event_label': isOther ? 'general_inquiry' : 'consultation_request',
-                                    'value': 0
-                                });
+                    requestCheckbox.addEventListener('change', () => setRequestMode(requestCheckbox.checked));
+
+                    const loadSlots = async (date) => {
+                        if (!date || requestMode) return;
+                        setTimeOptions('Checking availability...');
+                        try {
+                            const response = await fetch(`/api/available-slots?date=${encodeURIComponent(date)}`);
+                            const slots = response.ok ? await response.json() : null;
+                            if (requestMode) return;
+                            if (!Array.isArray(slots)) {
+                                setTimeOptions('Error loading slots');
+                                showRequestNote('Couldn\'t load open times. You can still request this date below.');
+                            } else if (slots.length === 0) {
+                                setTimeOptions('No open times on this date');
+                                showRequestNote('No open times on this date. You can still request it below.');
+                            } else {
+                                setTimeOptions('Select a time slot', slots);
+                                showRequestNote('');
+                            }
+                        } catch (error) {
+                            setTimeOptions('Error loading slots');
+                            showRequestNote('Couldn\'t load open times. You can still request this date below.');
+                        }
+                    };
+
+                    const loadAvailableDates = async () => {
+                        try {
+                            const response = await fetch('/api/available-dates');
+                            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+                            const data = await response.json();
+                            if (!Array.isArray(data)) throw new Error('Unexpected response');
+
+                            const dates = data.filter(d => d && typeof d.date === 'string' &&
+                                Array.isArray(d.slots) && d.slots.length > 0);
+                            hasAvailabilityData = true;
+
+                            if (dates.length === 0) {
+                                chipsEl.replaceChildren();
+                                datesLabel.hidden = true;
+                                noAvailability.hidden = false;
+                                showRequestNote('There are no online openings right now, but you can request a date below.');
+                            } else {
+                                noAvailability.hidden = true;
+                                datesLabel.hidden = false;
+                                chipsEl.replaceChildren(...dates.slice(0, 6).map(d => {
+                                    const chip = document.createElement('button');
+                                    const label = formatDate(d.date);
+                                    chip.type = 'button';
+                                    chip.className = 'date-chip';
+                                    chip.dataset.date = d.date;
+                                    chip.textContent = label;
+                                    chip.setAttribute('aria-pressed', d.date === dateInput.value ? 'true' : 'false');
+                                    chip.setAttribute('aria-label',
+                                        `${label}, ${d.slots.length} open time${d.slots.length === 1 ? '' : 's'}`);
+                                    chip.addEventListener('click', () => {
+                                        dateInput.value = d.date;
+                                        markChip(d.date);
+                                        loadSlots(d.date);
+                                    });
+                                    return chip;
+                                }));
+                            }
+                            datesBox.hidden = serviceSelect.value === 'other';
+                        } catch (error) {
+                            // Leave the plain date picker in place if availability can't be loaded.
+                            hasAvailabilityData = false;
+                            datesBox.hidden = true;
+                        }
+                    };
+
+                    // Toggle Date/Time based on Service Selection
+                    serviceSelect.addEventListener('change', (e) => {
+                        const isOther = e.target.value === 'other';
+                        dateGroup.style.display = isOther ? 'none' : 'block';
+                        timeGroup.style.display = isOther ? 'none' : 'block';
+                        datesBox.hidden = isOther || !hasAvailabilityData;
+                        requestBox.hidden = isOther;
+                        if (isOther && requestMode) setRequestMode(false);
+                        dateInput.required = !isOther;
+                        timeSelect.required = !isOther && !requestMode;
+                    });
+
+                    dateInput.addEventListener('change', () => {
+                        markChip(dateInput.value);
+                        loadSlots(dateInput.value);
+                    });
+
+                    form.addEventListener('submit', async (e) => {
+                        e.preventDefault();
+                        const isOther = form.elements['service'].value === 'other';
+
+                        statusDiv.style.display = 'none';
+
+                        const formData = {
+                            name: form.elements['name'].value.trim(),
+                            email: form.elements['email'].value.trim(),
+                            service: form.elements['service'].value,
+                            date: isOther ? localISODate(new Date()) : form.elements['date'].value,
+                            time: isOther ? 'General Inquiry' : form.elements['time'].value,
+                            message: form.elements['message'].value
+                        };
+
+                        if (window.validateEmail && !window.validateEmail(formData.email)) {
+                            showStatus('Please enter a valid email address.', false);
+                            return;
+                        }
+
+                        if (!isOther && requestMode) {
+                            if (!formData.date || formData.date <= localISODate(new Date())) {
+                                showStatus('Please choose a date after today for your request.', false);
+                                dateInput.focus();
+                                return;
+                            }
+                            if (formData.message.trim().length < 10) {
+                                showStatus('Please tell Adria which times work for you (at least 10 characters).', false);
+                                messageInput.focus();
+                                return;
+                            }
+                        }
+
+                        submitBtn.disabled = true;
+                        submitBtn.textContent = 'Submitting Request...';
+
+                        try {
+                            const response = await fetch('/api/appointments', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify(formData)
+                            });
+
+                            let result = {};
+                            try {
+                                result = await response.json();
+                            } catch (parseError) {
+                                result = {};
                             }
 
-                            form.reset();
-                            // Reset visibility
-                            dateGroup.style.display = 'block';
-                            timeGroup.style.display = 'block';
-                            dateInput.required = true;
-                            timeSelect.required = true;
-                        } else {
-                            statusDiv.style.backgroundColor = '#f8d7da';
-                            statusDiv.style.color = '#721c24';
-                            statusDiv.textContent = result.error || 'Something went wrong. Please try again.';
-                            statusDiv.style.display = 'block';
-                        }
-                    } catch (error) {
-                        statusDiv.style.backgroundColor = '#f8d7da';
-                        statusDiv.style.color = '#721c24';
-                        statusDiv.textContent = 'Network error. Please try again later.';
-                        statusDiv.style.display = 'block';
-                    } finally {
-                        submitBtn.disabled = false;
-                        submitBtn.textContent = 'Request Appointment';
-                    }
-                });
+                            if (response.ok) {
+                                showStatus(result.message ||
+                                    (isOther ? 'Thanks! Your message was received.' : 'Your appointment request was received.'), true);
 
-                const today = new Date().toISOString().split('T')[0];
-                document.getElementById('booking-date').setAttribute('min', today);
+                                if (typeof gtag === 'function') {
+                                    gtag('event', 'generate_lead', {
+                                        'event_category': 'form',
+                                        'event_label': isOther ? 'general_inquiry' : 'consultation_request',
+                                        'value': 0
+                                    });
+                                }
+
+                                form.reset();
+                                dateGroup.style.display = 'block';
+                                timeGroup.style.display = 'block';
+                                requestBox.hidden = false;
+                                dateInput.required = true;
+                                showRequestNote('');
+                                setRequestMode(false);
+                                loadAvailableDates();
+                            } else {
+                                showStatus(result.error || result.message || 'Something went wrong. Please try again.', false);
+                                if (result.code === 'message_required') {
+                                    if (!requestMode) setRequestMode(true);
+                                    messageInput.focus();
+                                }
+                            }
+                        } catch (error) {
+                            showStatus('Network error. Please try again later, or email adria@adriacrossedit.com.', false);
+                        } finally {
+                            submitBtn.disabled = false;
+                            submitBtn.textContent = submitLabel();
+                        }
+                    });
+
+                    dateInput.setAttribute('min', localISODate(new Date()));
+                    loadAvailableDates();
+                })();
             </script>
 
             <div class="article-section highlight-section">
@@ -393,23 +558,23 @@
                 <div class="content-card">
                     <p>Feel free to reach out via email:</p>
                     <p
-                        style="font-weight: 600; color: #c19a5d; font-size: 1.1rem; text-align: center; margin-top: 1rem;">
+                        style="font-weight: 600; color: #8a6a2f; font-size: 1.1rem; text-align: center; margin-top: 1rem;">
                         <a href="mailto:adria@adriacrossedit.com"
-                            style="color: #c19a5d; text-decoration: none;">adria@adriacrossedit.com</a>
+                            style="color: #7a5c28; text-decoration: none;">adria@adriacrossedit.com</a>
                     </p>
                 </div>
             </div>
 
             <div class="article-section highlight-section">
-                <h2>Styling Intake Forms</h2>
+                <h2>Color Analysis Intake Form</h2>
                 <div class="content-card">
-                    <p>Complete the appropriate intake form based on your selected service to help me understand your
-                        style
-                        preferences and goals:</p>
+                    <p>Booked a Color Analysis? Please complete the Color Analysis profile before your session so I can
+                        learn about your natural coloring, the colors you love, and your style goals. It only takes a few
+                        minutes and includes a short photo upload.</p>
                     <div style="text-align: center; margin: 1.5rem 0 0.5rem 0;">
-                        <a href="intake-form.html" class="btn-cta btn-primary-cta"
-                            style="padding: 1rem 2.5rem; border-radius: 25px; font-family: 'Montserrat', sans-serif; font-weight: 600; cursor: pointer; text-decoration: none; display: inline-block; background: linear-gradient(135deg, #d4a574 0%, #c19a5d 100%); color: white; border: none; transition: all 0.3s; margin: 0 auto;">
-                            📝 Complete Intake Form
+                        <a href="/intake-form.html" class="btn-cta btn-primary-cta"
+                            style="padding: 1rem 2.5rem; border-radius: 25px; font-weight: 600; text-decoration: none; display: inline-block; margin: 0 auto;">
+                            <span aria-hidden="true">📝</span> Complete the Color Analysis Profile
                         </a>
                     </div>
                 </div>
@@ -421,43 +586,42 @@
                 <h2>Frequently Asked Questions</h2>
                 <div class="content-card">
                     <div class="faq-item">
-                        <div class="faq-question">
+                        <button type="button" class="faq-question" id="faq-q-1" aria-expanded="false" aria-controls="faq-a-1">
                             Do you offer virtual services?
-                            <span class="faq-toggle">+</span>
-                        </div>
-                        <div class="faq-answer">
+                            <span class="faq-toggle" aria-hidden="true">+</span>
+                        </button>
+                        <div class="faq-answer" id="faq-a-1" role="region" aria-labelledby="faq-q-1">
                             Yes — every service can be completed virtually for your convenience.
                         </div>
                     </div>
 
                     <div class="faq-item">
-                        <div class="faq-question">
+                        <button type="button" class="faq-question" id="faq-q-2" aria-expanded="false" aria-controls="faq-a-2">
                             How do I prepare for a Closet Edit?
-                            <span class="faq-toggle">+</span>
-                        </div>
-                        <div class="faq-answer">
-                            Create two piles: "Love/Wear Often" and "Don't Wear/Unsure." Have your favorite pieces
-                            visible.
+                            <span class="faq-toggle" aria-hidden="true">+</span>
+                        </button>
+                        <div class="faq-answer" id="faq-a-2" role="region" aria-labelledby="faq-q-2">
+                            Create two piles: “Love/Wear Often” and “Don’t Wear/Unsure.” Have your favorite pieces visible.
                         </div>
                     </div>
 
                     <div class="faq-item">
-                        <div class="faq-question">
+                        <button type="button" class="faq-question" id="faq-q-3" aria-expanded="false" aria-controls="faq-a-3">
                             What if I need to cancel or reschedule?
-                            <span class="faq-toggle">+</span>
-                        </div>
-                        <div class="faq-answer">
+                            <span class="faq-toggle" aria-hidden="true">+</span>
+                        </button>
+                        <div class="faq-answer" id="faq-a-3" role="region" aria-labelledby="faq-q-3">
                             Please provide 24 hours notice for any cancellations or rescheduling requests.
                         </div>
                     </div>
 
                     <div class="faq-item">
-                        <div class="faq-question">
+                        <button type="button" class="faq-question" id="faq-q-4" aria-expanded="false" aria-controls="faq-a-4">
                             Is the consultation really free?
-                            <span class="faq-toggle">+</span>
-                        </div>
-                        <div class="faq-answer">
-                            Yes! The 15-minute intro call is completely complimentary to see if we're a good fit.
+                            <span class="faq-toggle" aria-hidden="true">+</span>
+                        </button>
+                        <div class="faq-answer" id="faq-a-4" role="region" aria-labelledby="faq-q-4">
+                            Yes! The 15-minute intro call is completely complimentary to see if we’re a good fit.
                         </div>
                     </div>
                 </div>
@@ -476,44 +640,43 @@
             <nav class="footer-nav" aria-label="Footer navigation">
                 <h4>Quick Links</h4>
                 <ul>
-                    <li><a href="index.html">Home</a></li>
-                    <li><a href="about.html">About Me</a></li>
-                    <li><a href="services.html">Services</a></li>
-                    <li><a href="blog.html">Style Blog</a></li>
-                    <li><a href="clothing-matcher/">Clothing Matcher</a></li>
-                    <li><a href="contact.html">Contact</a></li>
-                    <li><a href="admin.html">Admin</a></li>
+                    <li><a href="/">Home</a></li>
+                    <li><a href="/about.html">About Me</a></li>
+                    <li><a href="/services.html">Services</a></li>
+                    <li><a href="/blog.html">Style Blog</a></li>
+                    <li><a href="/clothing-matcher/">Clothing Matcher</a></li>
+                    <li><a href="/contact.html">Contact</a></li>
                 </ul>
             </nav>
             <div class="footer-contact">
                 <h4>Get In Touch</h4>
-                <p>📧 <a href="mailto:adria@adriacrossedit.com">adria@adriacrossedit.com</a></p>
-                <p>📍 Available for in-person & virtual styling</p>
-                <p>📅 <a href="contact.html#calendar-section">Book a Free Consultation</a></p>
+                <p><span aria-hidden="true">📧</span> <a href="mailto:adria@adriacrossedit.com">adria@adriacrossedit.com</a></p>
+                <p><span aria-hidden="true">📍</span> Available for in-person &amp; virtual styling</p>
+                <p><span aria-hidden="true">📅</span> <a href="/contact.html#calendar-section">Book a Free Consultation</a></p>
             </div>
             <div class="footer-social">
                 <h4>Follow Along</h4>
                 <div class="footer-social-links">
-                    <a href="https://www.instagram.com/adriacrossedit/" target="_blank" aria-label="Instagram"
-                        title="Follow on Instagram"><i class="fa-brands fa-instagram"></i></a>
-                    <a href="https://www.facebook.com/adria.chittenden" target="_blank" aria-label="Facebook"
-                        title="Follow on Facebook"><i class="fa-brands fa-facebook"></i></a>
-                    <a href="https://x.com/AdriaCross1618" target="_blank" aria-label="X" title="Follow on X"><i
-                            class="fa-brands fa-x-twitter"></i></a>
+                    <a href="https://www.instagram.com/adriacrossedit/" target="_blank" rel="noopener noreferrer"
+                        aria-label="Instagram" title="Follow on Instagram"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg></a>
+                    <a href="https://www.facebook.com/adria.chittenden" target="_blank" rel="noopener noreferrer"
+                        aria-label="Facebook" title="Follow on Facebook"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M14 8h3V4h-3c-2.8 0-5 2.2-5 5v2H7v4h2v9h4v-9h3l1-4h-4V9c0-.6.4-1 1-1z"/></svg></a>
+                    <a href="https://x.com/AdriaCross1618" target="_blank" rel="noopener noreferrer" aria-label="X"
+                        title="Follow on X"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="M18.9 2H22l-7.6 8.7L23.3 22h-7l-5.5-7.2L4.5 22H1.4l8.1-9.3L1 2h7.1l5 6.6L18.9 2zm-1.1 18h1.7L7.3 3.9H5.5L17.8 20z"/></svg></a>
                 </div>
             </div>
         </div>
         <div class="footer-bottom">
-            <p class="footer-copyright">© 2025 Adria Cross. All rights reserved.</p>
+            <p class="footer-copyright">&copy; <span class="js-current-year">2026</span> Adria Cross. All rights reserved.</p>
             <div class="footer-legal">
-                <a href="privacy-policy.html">Privacy Policy</a>
-                <a href="terms-of-service.html">Terms of Service</a>
+                <a href="/privacy-policy.html">Privacy Policy</a>
+                <a href="/terms-of-service.html">Terms of Service</a>
             </div>
         </div>
     </footer>
 
-    <script src="js/main.min.js"></script>
-    <script src="js/auth.js"></script>
+    <script src="/js/main.min.js?v=3"></script>
+    <script src="/js/auth.js?v=3"></script>
 </body>
 
 </html>

@@ -7,9 +7,11 @@
     <link rel="icon" href="/images/icon-152x152.png" type="image/png">
     <title>Admin Dashboard | Adria Cross Edit</title>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&amp;display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/landing.min.css?v=2">
+    <link rel="stylesheet" href="/css/landing.min.css?v=3">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="description" content="Private admin dashboard for Adria Cross Edit: appointments, availability, intake profiles, blog posts and invoices.">
     <!-- Quill Rich Text Editor -->
-    <link href="https://cdn.quilljs.com/1.3.7/quill.snow.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.snow.css" rel="stylesheet">
     <!-- Google Fonts for Editor -->
     <link
         href="https://fonts.googleapis.com/css2?family=Georgia&family=Playfair+Display:wght@400;700&family=Lora:wght@400;700&family=Roboto:wght@400;700&family=Open+Sans:wght@400;700&display=swap"
@@ -194,6 +196,16 @@
         .status-declined {
             background: #f8d7da;
             color: #721c24;
+        }
+
+        .status-requested {
+            background: #e2e3f3;
+            color: #383d7c;
+        }
+
+        .status-proposed {
+            background: #d1ecf1;
+            color: #0c5460;
         }
 
         .day-config-card {
@@ -908,9 +920,9 @@
 
             <!-- Admin Login Form -->
             <form id="login-form">
-                <input type="text" id="username" placeholder="Admin Username" required
+                <input type="text" id="username" aria-label="Admin username" autocomplete="username" placeholder="Admin Username" required
                     style="width:100%; padding:1rem; margin-bottom:1rem; border:1px solid #eee; border-radius:8px;">
-                <input type="password" id="password" placeholder="Password" required
+                <input type="password" id="password" aria-label="Password" autocomplete="current-password" placeholder="Password" required
                     style="width:100%; padding:1rem; margin-bottom:1rem; border:1px solid #eee; border-radius:8px;">
                 <button type="submit"
                     style="width:100%; padding:1rem; background:var(--primary); color:white; border:none; border-radius:8px; font-weight:700; cursor:pointer;">Login</button>
@@ -994,11 +1006,11 @@
                     <h2 id="blog-form-title">📝 Write New Blog Post</h2>
                     <input type="hidden" id="blog-edit-slug" value="">
                     <form id="blog-form" style="margin-top: 1.5rem;">
-                        <input type="text" id="blog-title"
+                        <input type="text" id="blog-title" aria-label="Post title"
                             placeholder="Article Title (e.g. 5 Ways to style a white tee)" required
                             style="width: 100%; padding: 1rem; margin-bottom: 1rem; border: 1px solid #ddd; border-radius: 8px; font-weight: 700; font-size: 1.1rem;">
 
-                        <input type="text" id="blog-summary"
+                        <input type="text" id="blog-summary" aria-label="Post summary"
                             placeholder="Short Summary (2-3 sentences for the index page)" required
                             style="width: 100%; padding: 1rem; margin-bottom: 1rem; border: 1px solid #ddd; border-radius: 8px;">
 
@@ -1122,7 +1134,7 @@
                             <div class="day-slots" data-day="0">
                                 <div class="slots-list"></div>
                                 <div class="add-slot-row" style="margin-top: 0.5rem;">
-                                    <input type="text" class="new-slot-input" placeholder="e.g., 9:00 AM" style="flex: 1; padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px;">
+                                    <input type="text" class="new-slot-input" aria-label="New time slot" placeholder="e.g., 9:00 AM" style="flex: 1; padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px;">
                                     <button class="btn-view add-slot-btn" data-day="0">+ Add</button>
                                 </div>
                             </div>
@@ -1140,7 +1152,7 @@
                             <div class="day-slots" data-day="1">
                                 <div class="slots-list"></div>
                                 <div class="add-slot-row" style="margin-top: 0.5rem;">
-                                    <input type="text" class="new-slot-input" placeholder="e.g., 9:00 AM" style="flex: 1; padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px;">
+                                    <input type="text" class="new-slot-input" aria-label="New time slot" placeholder="e.g., 9:00 AM" style="flex: 1; padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px;">
                                     <button class="btn-view add-slot-btn" data-day="1">+ Add</button>
                                 </div>
                             </div>
@@ -1158,7 +1170,7 @@
                             <div class="day-slots" data-day="2">
                                 <div class="slots-list"></div>
                                 <div class="add-slot-row" style="margin-top: 0.5rem;">
-                                    <input type="text" class="new-slot-input" placeholder="e.g., 9:00 AM" style="flex: 1; padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px;">
+                                    <input type="text" class="new-slot-input" aria-label="New time slot" placeholder="e.g., 9:00 AM" style="flex: 1; padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px;">
                                     <button class="btn-view add-slot-btn" data-day="2">+ Add</button>
                                 </div>
                             </div>
@@ -1176,7 +1188,7 @@
                             <div class="day-slots" data-day="3">
                                 <div class="slots-list"></div>
                                 <div class="add-slot-row" style="margin-top: 0.5rem;">
-                                    <input type="text" class="new-slot-input" placeholder="e.g., 9:00 AM" style="flex: 1; padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px;">
+                                    <input type="text" class="new-slot-input" aria-label="New time slot" placeholder="e.g., 9:00 AM" style="flex: 1; padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px;">
                                     <button class="btn-view add-slot-btn" data-day="3">+ Add</button>
                                 </div>
                             </div>
@@ -1194,7 +1206,7 @@
                             <div class="day-slots" data-day="4">
                                 <div class="slots-list"></div>
                                 <div class="add-slot-row" style="margin-top: 0.5rem;">
-                                    <input type="text" class="new-slot-input" placeholder="e.g., 9:00 AM" style="flex: 1; padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px;">
+                                    <input type="text" class="new-slot-input" aria-label="New time slot" placeholder="e.g., 9:00 AM" style="flex: 1; padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px;">
                                     <button class="btn-view add-slot-btn" data-day="4">+ Add</button>
                                 </div>
                             </div>
@@ -1212,7 +1224,7 @@
                             <div class="day-slots" data-day="5">
                                 <div class="slots-list"></div>
                                 <div class="add-slot-row" style="margin-top: 0.5rem;">
-                                    <input type="text" class="new-slot-input" placeholder="e.g., 9:00 AM" style="flex: 1; padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px;">
+                                    <input type="text" class="new-slot-input" aria-label="New time slot" placeholder="e.g., 9:00 AM" style="flex: 1; padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px;">
                                     <button class="btn-view add-slot-btn" data-day="5">+ Add</button>
                                 </div>
                             </div>
@@ -1230,7 +1242,7 @@
                             <div class="day-slots" data-day="6">
                                 <div class="slots-list"></div>
                                 <div class="add-slot-row" style="margin-top: 0.5rem;">
-                                    <input type="text" class="new-slot-input" placeholder="e.g., 9:00 AM" style="flex: 1; padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px;">
+                                    <input type="text" class="new-slot-input" aria-label="New time slot" placeholder="e.g., 9:00 AM" style="flex: 1; padding: 0.6rem; border: 1px solid #ddd; border-radius: 6px;">
                                     <button class="btn-view add-slot-btn" data-day="6">+ Add</button>
                                 </div>
                             </div>
@@ -1281,7 +1293,7 @@
                 </div>
 
                 <div class="add-slot-row" style="margin-top: 1rem;">
-                    <input type="text" placeholder="Custom time (e.g. 7:30 PM)" id="new-date-slot"
+                    <input type="text" aria-label="Custom time" placeholder="Custom time (e.g. 7:30 PM)" id="new-date-slot"
                         style="flex: 1; padding: 0.8rem; border: 1px solid #ddd; border-radius: 8px;">
                     <button class="btn-view" id="add-date-slot-btn">+ Add</button>
                 </div>
@@ -1353,10 +1365,14 @@
         // ============================================================================
         // ADMIN DASHBOARD - STARTUP DIAGNOSTICS
         // ============================================================================
-        console.log('%c[Admin] Dashboard loading...', 'color: #c19a5d; font-weight: bold');
-        console.log('[Admin] Page URL:', window.location.href);
-        console.log('[Admin] Timestamp:', new Date().toISOString());
-        console.log('[Admin] Cookies:', document.cookie);
+        // Escape anything that came from a form or the database before it goes into innerHTML.
+        function esc(value) {
+            return String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+        const SERVICE_LABELS = {
+            'consultation': 'Free Consultation', 'closet-edit': 'The Closet Edit', 'wardrobe-overhaul': 'Wardrobe Overhaul',
+            'one-event': 'One-Event Styling', 'color-analysis': 'Color Analysis', 'luxe-shopping': 'Personal Shopping', 'other': 'General Inquiry'
+        };
 
         // ============================================================================
         // STATE
@@ -1395,10 +1411,6 @@
         }
 
         function showDashboard() {
-            console.log('[Admin] ========== SHOWING DASHBOARD ==========');
-            console.log('[Admin] Session ID:', document.cookie.match(/connect\.sid=([^;]+)/)?.[1] || 'none');
-            console.log('[Admin] User Agent:', navigator.userAgent.substring(0, 50) + '...');
-
             document.getElementById('login-section').style.display = 'none';
             document.getElementById('dashboard-section').style.display = 'block';
 
@@ -1417,15 +1429,18 @@
             const res = await fetch('/api/appointments', {
                 headers: { 'Accept': 'application/json' }
             });
-            const data = await res.json();
+            const data = res.ok ? await res.json() : [];
             appointments = data;
             const body = document.getElementById('appointments-body');
-            body.innerHTML = data.map(app => `
+            if (!data.length) {
+                body.innerHTML = '<tr><td colspan="5" style="color:#666; text-align:center;">No appointment requests yet.</td></tr>';
+            }
+            else body.innerHTML = data.map(app => `
                 <tr>
-                    <td><b>${app.name}</b><br><span style="color:#888">${app.email}</span></td>
-                    <td>${app.date}<br>${app.time}</td>
-                    <td>${app.service}</td>
-                    <td><span class="status-badge status-${app.status}">${app.status}</span></td>
+                    <td><b>${esc(app.name)}</b><br><span style="color:#666">${esc(app.email)}</span>${app.message ? `<br><small style="color:#555">${esc(app.message)}</small>` : ''}</td>
+                    <td>${esc(app.date)}<br>${esc(app.time)}</td>
+                    <td>${esc(SERVICE_LABELS[app.service] || app.service)}</td>
+                    <td><span class="status-badge status-${esc(String(app.status).replace(/[^a-z]/g, ''))}">${esc(app.status === 'requested' ? 'requested (not on calendar)' : app.status)}</span></td>
                     <td>
                         <button data-app-id="${app.id}" data-action="confirm-appointment" class="btn-view" style="background:#28a745">Confirm</button>
                         <button data-app-id="${app.id}" data-action="propose-time" class="btn-view" style="background:#007bff; margin: 0 2px;">Propose Time</button>
@@ -1438,13 +1453,13 @@
 
         async function loadIntake() {
             const res = await fetch('/api/intake');
-            const data = await res.json();
+            const data = res.ok ? await res.json() : [];
             const body = document.getElementById('intake-body');
             body.innerHTML = data.map(sub => `
                 <tr>
                     <td>${new Date(sub.created_at).toLocaleDateString()}</td>
-                    <td><b>${sub.name}</b><br>${sub.email}</td>
-                    <td>${sub.form_type}</td>
+                    <td><b>${esc(sub.name)}</b><br>${esc(sub.email)}</td>
+                    <td>${esc(sub.form_type)}</td>
                     <td><button data-intake-id="${sub.id}" data-action="view-intake" class="btn-view">View Full Profile</button></td>
                 </tr>
             `).join('');
@@ -1453,7 +1468,7 @@
 
         async function loadOverrides() {
             const res = await fetch('/api/availability-overrides');
-            const data = await res.json();
+            const data = res.ok ? await res.json() : [];
             overrides = {};
             data.forEach(o => {
                 overrides[o.date] = { slots: o.slots, is_enabled: o.is_enabled === 1 };
@@ -1703,7 +1718,7 @@
         async function saveDateOverride() {
             if (!selectedDateData) return;
 
-            await fetch('/api/availability-overrides', {
+            const saveRes = await fetch('/api/availability-overrides', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
@@ -1712,6 +1727,11 @@
                     is_enabled: selectedDateData.is_enabled
                 })
             });
+            if (!saveRes.ok) {
+                const err = await saveRes.json().catch(() => ({}));
+                alert(err.error || 'Could not save availability. Please try again.');
+                return;
+            }
 
             await loadOverrides();
             closeDateModalFn();
@@ -1724,17 +1744,23 @@
             const data = JSON.parse(sub.data);
             const files = JSON.parse(sub.files);
 
-            let html = `<h2>${sub.form_type.replace('-', ' ')}: ${sub.name}</h2>`;
-            html += `<p><b>Email:</b> ${sub.email}</p><hr>`;
+            let html = `<h2>${esc(sub.form_type.replace(/-/g, ' '))}: ${esc(sub.name)}</h2>`;
+            html += `<p><b>Email:</b> <a href="mailto:${esc(sub.email)}">${esc(sub.email)}</a></p><hr>`;
 
             for (let [key, val] of Object.entries(data)) {
-                html += `<p><b>${key.replace('_', ' ')}:</b> ${val}</p>`;
+                const shown = Array.isArray(val) ? val.join(', ') : val;
+                html += `<p><b>${esc(key.replace(/_/g, ' '))}:</b> ${esc(shown)}</p>`;
             }
 
             if (files && files.length > 0) {
                 html += `<div class="photo-gallery">`;
                 files.forEach(f => {
-                    html += `<img src="/uploads/${f}" data-photo="/uploads/${f}" class="gallery-photo">`;
+                    if (/^\d+$/.test(String(f))) {
+                        const url = `/api/intake/photo/${f}`;
+                        html += `<img src="${url}" data-photo="${url}" class="gallery-photo" alt="Client photo">`;
+                    } else {
+                        html += `<p style="color:#666;">A photo uploaded before December 2026 is no longer available.</p>`;
+                    }
                 });
                 html += `</div>`;
             }
@@ -2149,14 +2175,12 @@
                 body: JSON.stringify({ username, password })
             });
             if (res.ok) {
-                // Check if user is admin - only admins can access this portal
-                const authRes = await fetch('/api/auth/status');
-                const authData = await authRes.json();
-                if (authData.authenticated && authData.user.role === 'admin') {
+                // Only admins can use this portal
+                const result = await res.json();
+                if (result.role === 'admin') {
                     showDashboard();
                 } else {
-                    // Non-admin user - log them out and show error
-                    await fetch('/api/auth/logout', { method: 'POST' });
+                    await fetch('/api/logout', { method: 'POST' });
                     alert('Access denied. This portal is for administrators only. Please use the Member Portal.');
                 }
             } else {
@@ -2184,8 +2208,8 @@
                 listEl.innerHTML = posts.map(post => `
                     <div class="blog-post-item" style="display: flex; justify-content: space-between; align-items: center; padding: 1rem; border: 1px solid #eee; border-radius: 8px; margin-bottom: 0.5rem;">
                         <div>
-                            <strong style="color: #333;">${post.title}</strong>
-                            <span style="color: #888; font-size: 0.85rem; margin-left: 1rem;">${post.date}</span>
+                            <strong style="color: #333;">${esc(post.title)}</strong>
+                            <span style="color: #666; font-size: 0.85rem; margin-left: 1rem;">${esc(post.date)}</span>
                         </div>
                         <div style="display: flex; gap: 0.5rem;">
                             <button class="btn-view" data-slug="${post.slug}" data-action="edit" style="padding: 0.5rem 1rem;">✏️ Edit</button>
@@ -2452,7 +2476,7 @@
     </script>
 
     <!-- Quill.js Rich Text Editor -->
-    <script src="https://cdn.quilljs.com/1.3.7/quill.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/quill@1.3.7/dist/quill.min.js"></script>
     <script>
         // Register custom fonts
         const Font = Quill.import('formats/font');
@@ -2568,14 +2592,14 @@
             try {
                 const res = await fetch('/api/invoices');
                 if (!res.ok) {
-                    if (res.status === 503) {
-                        listEl.innerHTML = '<p style="color:#888;">Square not configured. Add SQUARE_ACCESS_TOKEN to environment variables.</p>';
-                        return;
-                    }
                     throw new Error('Failed to load');
                 }
 
                 const data = await res.json();
+                if (data.notConfigured) {
+                    listEl.innerHTML = '<p style="color:#666;">Square is not connected yet, so invoices are unavailable. Add the Square settings in Render to turn this on.</p>';
+                    return;
+                }
 
                 if (!data.invoices || data.invoices.length === 0) {
                     listEl.innerHTML = '<p style="color:#888;">No invoices yet. Create your first invoice above.</p>';
@@ -2585,15 +2609,15 @@
                 listEl.innerHTML = data.invoices.map(inv => `
                     <div class="invoice-card">
                         <div class="invoice-header">
-                            <span class="invoice-number">${inv.invoiceNumber || inv.id.slice(0, 8)}</span>
-                            <span class="invoice-status ${inv.status}">${inv.status}</span>
+                            <span class="invoice-number">${esc(inv.invoiceNumber || inv.id.slice(0, 8))}</span>
+                            <span class="invoice-status ${esc(inv.status)}">${esc(inv.status)}</span>
                         </div>
-                        <p><strong>${inv.title || 'Invoice'}</strong></p>
-                        <p style="color:#666; font-size:0.9rem;">${inv.description || ''}</p>
-                        <p style="color:#888; font-size:0.85rem;">
-                            Due: ${inv.dueDate || 'N/A'} • 
+                        <p><strong>${esc(inv.title || 'Invoice')}</strong></p>
+                        <p style="color:#666; font-size:0.9rem;">${esc(inv.description || '')}</p>
+                        <p style="color:#666; font-size:0.85rem;">
+                            Due: ${esc(inv.dueDate || 'N/A')} •
                             Created: ${new Date(inv.createdAt).toLocaleDateString()}
-                            ${inv.publicUrl ? `• <a href="${inv.publicUrl}" target="_blank">View Invoice</a>` : ''}
+                            ${/^https:\/\//.test(inv.publicUrl || '') ? `• <a href="${esc(inv.publicUrl)}" target="_blank" rel="noopener noreferrer">View Invoice</a>` : ''}
                         </p>
                     </div>
                 `).join('');
@@ -2627,7 +2651,7 @@
             };
 
             try {
-                const res = await fetch('/api/payments/checkout', {
+                const res = await fetch('/api/admin/payment-link', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify(payload)
@@ -2637,21 +2661,22 @@
 
                 if (res.ok) {
                     statusEl.innerHTML = `<div style="background:#d4edda; color:#155724; padding:1rem; border-radius:8px;">
-                        ✅ Checkout created! <a href="${data.checkoutUrl}" target="_blank" style="color:#155724; font-weight:bold; text-decoration:underline;">Pay Now →</a></div>`;
+                        ✅ Payment link created${data.emailed ? ' and emailed to the client' : ' (email is not configured, so copy the link to the client yourself)'}.
+                        <a href="${esc(data.checkoutUrl)}" target="_blank" rel="noopener noreferrer" style="color:#155724; font-weight:bold; text-decoration:underline;">Open link →</a></div>`;
                     e.target.reset();
                 } else {
                     throw new Error(data.error || 'Failed to create checkout');
                 }
             } catch (err) {
                 statusEl.innerHTML = `<div style="background:#f8d7da; color:#721c24; padding:1rem; border-radius:8px;">
-                    ❌ ${err.message}</div>`;
+                    ❌ ${esc(err.message)}</div>`;
             } finally {
                 btn.disabled = false;
                 btn.textContent = '📤 Create & Send Invoice';
             }
         });
     </script>
-    <script src="js/auth.js"></script>
+    <script src="/js/auth.js?v=3"></script>
 </body>
 
 </html>

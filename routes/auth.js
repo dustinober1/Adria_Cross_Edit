@@ -67,18 +67,6 @@ router.get('/tos-acceptance', (req, res) => {
     res.sendFile(path.join(__dirname, '..', 'auth-tos.html'));
 });
 
-// GET /api/auth/diagnostic
-// Returns detailed diagnostic info about passport configuration
-router.get('/api/auth/diagnostic', (req, res) => {
-    res.json({
-        hasPassport: !!passport,
-        hasStrategies: !!passport._strategies,
-        strategies: passport._strategies ? Object.keys(passport._strategies) : [],
-        session: !!req.session,
-        authenticated: req.isAuthenticated()
-    });
-});
-
 // GET /api/auth/status
 // Returns current authentication status for the frontend
 router.get('/api/auth/status', async (req, res) => {
@@ -86,6 +74,7 @@ router.get('/api/auth/status', async (req, res) => {
     if (req.isAuthenticated()) {
         res.json({
             authenticated: true,
+            tosRequired: !req.user.tos_accepted_at && req.user.role !== 'admin',
             user: {
                 id: req.user.id,
                 username: req.user.username,
@@ -125,13 +114,7 @@ router.get('/api/auth/status', async (req, res) => {
             res.json({ authenticated: false });
         }
     } else {
-        res.json({
-            authenticated: false,
-            // Diagnostic info
-            hasPassport: !!passport,
-            hasStrategies: !!passport._strategies,
-            strategies: passport._strategies ? Object.keys(passport._strategies) : []
-        });
+        res.json({ authenticated: false });
     }
 });
 

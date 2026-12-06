@@ -1,12 +1,43 @@
+# Dependencies are installed inside the image
 node_modules
 npm-debug.log
+
+# Version control, editors, local tooling
 .git
 .gitignore
-uploads/*.jpg
-uploads/*.png
-uploads/*.jpeg
-appointments.db
+.claude
+.playwright-mcp
+.mcp.json
+.DS_Store
+
+# Secrets and local data
 .env
-render.yaml
+.env.*
+!.env.example
+*.db
+*.sqlite
+cookies.txt
+logs
+*.log
+
+# Not needed at runtime
 Dockerfile
 .dockerignore
+render.yaml
+tests
+docs
+plans
+*.md
+*.png
+!images/**
+!uploads/blog/**
+todo.md
+init.sh
+build.sh
+ctx_config.json
+claude-progress.txt
+test_*.js
+test_*.sh
+uploads/*
+!uploads/blog
+temp

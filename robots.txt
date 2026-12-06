@@ -3,10 +3,15 @@
 
 User-agent: *
 Allow: /
+Disallow: /admin.html
+Disallow: /admin
+Disallow: /member-portal.html
+Disallow: /login.html
+Disallow: /intake-form.html
+Disallow: /auth/
+Disallow: /api/
+Disallow: /private/
+Disallow: /.git/
 
 # Sitemap location
 Sitemap: https://www.adriacrossedit.com/sitemap.xml
-
-# Disallow admin or private directories if any
-Disallow: /private/
-Disallow: /.git/

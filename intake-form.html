@@ -4,10 +4,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Style Intake Portal | Adria Cross Edit</title>
+    <link rel="icon" href="/images/icon-152x152.png" type="image/png">
+    <link rel="apple-touch-icon" href="/images/icon-152x152.png">
+    <title>Color Analysis Intake Form | Adria Cross</title>
+    <meta name="description" content="Complete your Color Analysis profile for Adria Cross: share your natural coloring, style preferences, goals and photos before your session.">
+    <meta name="robots" content="noindex, nofollow">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js" defer></script>
-    <link rel="stylesheet" href="css/landing.min.css?v=2">
+    <link rel="stylesheet" href="/css/landing.min.css?v=3">
     <!-- Google tag (gtag.js) -->
     <script async src="https://www.googletagmanager.com/gtag/js?id=G-KY9029WBWZ"></script>
     <script>
@@ -18,8 +21,9 @@
     </script>
     <style>
         :root {
-            --gold: #c19a5d;
-            --gold-light: #d4a574;
+            --gold: #8a6a2f;
+            --gold-light: #8a6a2f;
+            --gold-dark: #7a5c28;
             --bg-cream: #fdfcfb;
             --white: #ffffff;
             --shadow: 0 10px 40px rgba(0, 0, 0, 0.04);
@@ -109,7 +113,7 @@
 
         .question-hint {
             font-size: 0.9rem;
-            color: #888;
+            color: #5f5f5f;
             margin-bottom: 1rem;
             display: block;
         }
@@ -195,13 +199,13 @@
 
         .btn-prev {
             background: transparent;
-            color: #888;
+            color: #5f5f5f;
             border: 2px solid #eee;
         }
 
         .btn-next,
         .btn-submit {
-            background: linear-gradient(135deg, var(--gold-light) 0%, var(--gold) 100%);
+            background: linear-gradient(135deg, var(--gold) 0%, var(--gold-dark) 100%);
             color: white;
             flex-grow: 1;
         }
@@ -231,6 +235,26 @@
             background: #fff;
         }
 
+        .upload-zone {
+            display: block;
+            position: relative;
+        }
+
+        .upload-zone:focus-within {
+            outline: 3px solid #8a6a2f;
+            outline-offset: 3px;
+            border-color: #8a6a2f;
+        }
+
+        .file-input-hidden {
+            position: absolute;
+            width: 1px;
+            height: 1px;
+            opacity: 0;
+            overflow: hidden;
+            clip: rect(0, 0, 0, 0);
+        }
+
         .upload-icon {
             font-size: 2rem;
             margin-bottom: 1rem;
@@ -243,32 +267,33 @@
     <nav class="top-nav" role="navigation" aria-label="Main navigation">
         <div class="nav-container">
             <div class="nav-logo">
-                <a href="index.html" class="has-logo">
-                    <img src="images/icon-144x144.webp" alt="Adria Cross Edit Logo" class="logo-image" loading="lazy"
+                <a href="/" class="has-logo">
+                    <img src="/images/icon-144x144.webp" alt="Adria Cross Edit Logo" class="logo-image" loading="eager"
                         width="50" height="50">
                     <span class="logo-text">Adria Cross</span>
                 </a>
             </div>
-            <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation menu" aria-expanded="false">
+            <button type="button" class="nav-toggle" id="navToggle" aria-label="Toggle navigation menu" aria-expanded="false"
+                aria-controls="navMenu">
                 <span></span>
                 <span></span>
                 <span></span>
             </button>
             <ul class="nav-menu" id="navMenu">
-                <li><a href="index.html">Home</a></li>
-                <li><a href="about.html">About</a></li>
-                <li><a href="services.html">Services</a></li>
-                <li><a href="blog.html">Blog</a></li>
-                <li><a href="clothing-matcher/">Clothing Matcher</a></li>
-                <li><a href="contact.html">Contact</a></li>
-                <li class="auth-user-display" style="display:none; color: var(--primary); font-weight: 600;"></li>
+                <li><a href="/">Home</a></li>
+                <li><a href="/about.html">About</a></li>
+                <li><a href="/services.html">Services</a></li>
+                <li><a href="/blog.html">Blog</a></li>
+                <li><a href="/clothing-matcher/">Clothing Matcher</a></li>
+                <li><a href="/contact.html">Contact</a></li>
+                <li class="auth-user-display" style="display:none; color: var(--primary-color); font-weight: 600;"></li>
                 <li><a href="/login.html" class="auth-link" data-type="login">Login</a></li>
-                <li><button class="search-btn search-trigger" aria-label="Open search">🔍</button></li>
+                <li><button type="button" class="search-btn search-trigger" aria-label="Open search">🔍</button></li>
             </ul>
         </div>
     </nav>
 
-    <main class="intake-container">
+    <main class="intake-container" id="main-content">
         <div class="portal-header">
             <h1>Color Analysis Profile</h1>
             <p>Help me understand your natural palette to discover the colors that make you glow.</p>
@@ -301,8 +326,8 @@
                 <!-- Step 2: Hair & Eyes -->
                 <div class="form-step" id="step-2">
                     <div class="question-block">
-                        <label class="question-label">What is your natural hair color? *</label>
-                        <div class="option-grid">
+                        <p class="question-label" id="q-hair">What is your natural hair color? *</p>
+                        <div class="option-grid" role="radiogroup" aria-labelledby="q-hair">
                             <label class="option-item">
                                 <input type="radio" name="hair_color" value="Platinum/Light Blonde" required>
                                 <span class="option-label">Platinum/Light Blonde</span>
@@ -340,8 +365,8 @@
                             placeholder="If so, what color is it now?" required>
                     </div>
                     <div class="question-block">
-                        <label class="question-label">What is your natural eye color? *</label>
-                        <div class="option-grid">
+                        <p class="question-label" id="q-eyes">What is your natural eye color? *</p>
+                        <div class="option-grid" role="radiogroup" aria-labelledby="q-eyes">
                             <label class="option-item"><input type="radio" name="eye_color" value="Blue" required><span
                                     class="option-label">Blue</span></label>
                             <label class="option-item"><input type="radio" name="eye_color" value="Green"><span
@@ -361,19 +386,19 @@
                 <!-- Step 3: Wardrobe -->
                 <div class="form-step" id="step-3">
                     <div class="question-block">
-                        <label class="question-label">What colors do you currently enjoy wearing? *</label>
-                        <span class="question-hint">List up to 5 colors</span>
-                        <textarea name="colors_enjoy" required rows="2"
+                        <label class="question-label" for="colors_enjoy">What colors do you currently enjoy wearing? *</label>
+                        <span class="question-hint" id="colors_enjoy_hint">List up to 5 colors</span>
+                        <textarea id="colors_enjoy" name="colors_enjoy" required rows="2" aria-describedby="colors_enjoy_hint"
                             placeholder="Example: Navy, Olive Green, Blush..."></textarea>
                     </div>
                     <div class="question-block">
-                        <label class="question-label">Are there any colors you avoid or feel uncomfortable in? *</label>
-                        <textarea name="colors_avoid" required rows="2"
+                        <label class="question-label" for="colors_avoid">Are there any colors you avoid or feel uncomfortable in? *</label>
+                        <textarea id="colors_avoid" name="colors_avoid" required rows="2"
                             placeholder="List colors you dislike..."></textarea>
                     </div>
                     <div class="question-block">
-                        <label class="question-label">What patterns do you enjoy wearing? *</label>
-                        <div class="option-grid">
+                        <p class="question-label" id="q-patterns">What patterns do you enjoy wearing?</p>
+                        <div class="option-grid" role="group" aria-labelledby="q-patterns">
                             <label class="option-item"><input type="checkbox" name="patterns" value="Solids"><span
                                     class="option-label">Solids</span></label>
                             <label class="option-item"><input type="checkbox" name="patterns" value="Stripes"><span
@@ -391,8 +416,8 @@
                 <!-- Step 4: Goals -->
                 <div class="form-step" id="step-4">
                     <div class="question-block">
-                        <label class="question-label">What is your primary goal for this analysis? *</label>
-                        <select name="goal" required>
+                        <label class="question-label" for="goal">What is your primary goal for this analysis? *</label>
+                        <select id="goal" name="goal" required>
                             <option value="">Select a goal</option>
                             <option value="daily">Find colors for daily wear</option>
                             <option value="professional">Enhance professional wardrobe</option>
@@ -402,8 +427,8 @@
                         </select>
                     </div>
                     <div class="question-block">
-                        <label class="question-label">How would you describe your personal style? *</label>
-                        <div class="option-grid">
+                        <p class="question-label" id="q-style">How would you describe your personal style? *</p>
+                        <div class="option-grid" role="radiogroup" aria-labelledby="q-style">
                             <label class="option-item"><input type="radio" name="style" value="Classic" required><span
                                     class="option-label">Classic</span></label>
                             <label class="option-item"><input type="radio" name="style" value="Modern"><span
@@ -424,15 +449,16 @@
                 <!-- Step 5: Photos -->
                 <div class="form-step" id="step-5">
                     <div class="question-block">
-                        <label class="question-label">Upload Your Photos *</label>
-                        <p class="question-hint">Please upload 1-3 photos in natural light without makeup or filters. A
-                            white top is preferred for accuracy.</p>
-                        <div class="upload-zone" onclick="document.getElementById('photo-upload').click()">
-                            <span class="upload-icon">📸</span>
-                            <span id="upload-text">Click to upload photos (Max 5 files)</span>
+                        <p class="question-label" id="photos-label">Upload Your Photos *</p>
+                        <p class="question-hint" id="photos-hint">Please upload 1–5 photos (at least 1 is required) in
+                            natural light without makeup or filters. A white top is preferred for accuracy.</p>
+                        <label class="upload-zone" for="photo-upload">
+                            <span class="upload-icon" aria-hidden="true">📸</span>
+                            <span id="upload-text">Choose photos to upload (1–5 files)</span>
                             <input type="file" id="photo-upload" name="photos" multiple accept="image/*"
-                                style="display: none;" onchange="updateUploadText(this)">
-                        </div>
+                                class="file-input-hidden" aria-labelledby="photos-label" aria-describedby="photos-hint upload-text"
+                                onchange="updateUploadText(this)">
+                        </label>
                     </div>
                 </div>
 
@@ -445,7 +471,7 @@
                         Profile</button>
                 </div>
             </form>
-            <div id="status-msg"
+            <div id="status-msg" role="status" aria-live="polite"
                 style="margin-top: 2rem; text-align: center; display: none; padding: 1.5rem; border-radius: 12px;">
             </div>
         </div>
@@ -501,9 +527,21 @@
             return valid;
         }
 
+        const MAX_PHOTOS = 5;
+
         function updateUploadText(input) {
             const count = input.files.length;
-            document.getElementById('upload-text').textContent = count > 0 ? `${count} file(s) selected` : 'Click to upload photos (Max 5 files)';
+            const text = document.getElementById('upload-text');
+            if (count > MAX_PHOTOS) {
+                text.textContent = `${count} files selected — please choose no more than ${MAX_PHOTOS}.`;
+            } else {
+                text.textContent = count > 0 ? `${count} file(s) selected` : 'Choose photos to upload (1–5 files)';
+            }
+        }
+
+        function photosValid() {
+            const count = document.getElementById('photo-upload').files.length;
+            return count >= 1 && count <= MAX_PHOTOS;
         }
 
         document.getElementById('intake-form').addEventListener('submit', async (e) => {
@@ -512,19 +550,33 @@
             const submitBtn = document.getElementById('submitBtn');
             const statusMsg = document.getElementById('status-msg');
 
-            submitBtn.disabled = true;
-            submitBtn.textContent = 'Uploading...';
-
-            const email = form.querySelector('input[name="email"]').value;
-            if (window.validateEmail && !window.validateEmail(email)) {
+            const showError = (message) => {
                 statusMsg.style.display = 'block';
                 statusMsg.style.background = '#f8d7da';
                 statusMsg.style.color = '#721c24';
-                statusMsg.textContent = 'Please enter a valid email address.';
-                submitBtn.disabled = false;
-                submitBtn.textContent = 'Complete Profile';
+                statusMsg.textContent = message;
+            };
+
+            const email = form.querySelector('input[name="email"]').value;
+            if (window.validateEmail && !window.validateEmail(email)) {
+                showError('Please enter a valid email address.');
                 return;
             }
+
+            const photoCount = document.getElementById('photo-upload').files.length;
+            if (photoCount < 1) {
+                showError('Please upload at least 1 photo.');
+                document.getElementById('photo-upload').focus();
+                return;
+            }
+            if (photoCount > MAX_PHOTOS) {
+                showError(`Please choose no more than ${MAX_PHOTOS} photos.`);
+                document.getElementById('photo-upload').focus();
+                return;
+            }
+
+            submitBtn.disabled = true;
+            submitBtn.textContent = 'Uploading...';
 
             const formData = new FormData(form);
 
@@ -534,11 +586,18 @@
                     body: formData
                 });
 
+                let result = {};
+                try {
+                    result = await response.json();
+                } catch (parseErr) {
+                    result = {};
+                }
+
                 if (response.ok) {
                     statusMsg.style.display = 'block';
                     statusMsg.style.background = '#d4edda';
                     statusMsg.style.color = '#155724';
-                    statusMsg.textContent = 'Profile submitted! A confirmation email has been sent.';
+                    statusMsg.textContent = result.message || 'Profile submitted. Thank you!';
 
                     // Analytics: Track Conversion
                     if (typeof gtag === 'function') {
@@ -551,14 +610,15 @@
 
                     form.style.opacity = '0.3';
                     form.style.pointerEvents = 'none';
+                    form.setAttribute('aria-disabled', 'true');
+                    submitBtn.textContent = 'Profile Submitted';
                 } else {
-                    throw new Error('Upload failed');
+                    showError(result.error || result.message || 'Error submitting profile. Please try again.');
+                    submitBtn.disabled = false;
+                    submitBtn.textContent = 'Complete Profile';
                 }
             } catch (err) {
-                statusMsg.style.display = 'block';
-                statusMsg.style.background = '#f8d7da';
-                statusMsg.style.color = '#721c24';
-                statusMsg.textContent = 'Error submitting profile. Please try again.';
+                showError('Error submitting profile. Please check your connection and try again.');
                 submitBtn.disabled = false;
                 submitBtn.textContent = 'Complete Profile';
             }
@@ -575,42 +635,42 @@
             <nav class="footer-nav" aria-label="Footer navigation">
                 <h4>Quick Links</h4>
                 <ul>
-                    <li><a href="index.html">Home</a></li>
-                    <li><a href="about.html">About Me</a></li>
-                    <li><a href="services.html">Services</a></li>
-                    <li><a href="blog.html">Style Blog</a></li>
-                    <li><a href="contact.html">Contact</a></li>
-                    <li><a href="admin.html">Admin</a></li>
+                    <li><a href="/">Home</a></li>
+                    <li><a href="/about.html">About Me</a></li>
+                    <li><a href="/services.html">Services</a></li>
+                    <li><a href="/blog.html">Style Blog</a></li>
+                    <li><a href="/clothing-matcher/">Clothing Matcher</a></li>
+                    <li><a href="/contact.html">Contact</a></li>
                 </ul>
             </nav>
             <div class="footer-contact">
                 <h4>Get In Touch</h4>
-                <p>📧 <a href="mailto:adria@adriacrossedit.com">adria@adriacrossedit.com</a></p>
-                <p>📍 Available for in-person & virtual styling</p>
-                <p>📅 <a href="contact.html#calendar-section">Book a Free Consultation</a></p>
+                <p><span aria-hidden="true">📧</span> <a href="mailto:adria@adriacrossedit.com">adria@adriacrossedit.com</a></p>
+                <p><span aria-hidden="true">📍</span> Available for in-person &amp; virtual styling</p>
+                <p><span aria-hidden="true">📅</span> <a href="/contact.html#calendar-section">Book a Free Consultation</a></p>
             </div>
             <div class="footer-social">
                 <h4>Follow Along</h4>
                 <div class="footer-social-links">
-                    <a href="https://www.instagram.com/adriacrossedit/" target="_blank" aria-label="Instagram"
-                        title="Follow on Instagram"><i class="fa-brands fa-instagram"></i></a>
-                    <a href="https://www.facebook.com/adria.chittenden" target="_blank" aria-label="Facebook"
-                        title="Follow on Facebook"><i class="fa-brands fa-facebook"></i></a>
-                    <a href="https://x.com/AdriaCross1618" target="_blank" aria-label="X" title="Follow on X"><i
-                            class="fa-brands fa-x-twitter"></i></a>
+                    <a href="https://www.instagram.com/adriacrossedit/" target="_blank" rel="noopener noreferrer"
+                        aria-label="Instagram" title="Follow on Instagram"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg></a>
+                    <a href="https://www.facebook.com/adria.chittenden" target="_blank" rel="noopener noreferrer"
+                        aria-label="Facebook" title="Follow on Facebook"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M14 8h3V4h-3c-2.8 0-5 2.2-5 5v2H7v4h2v9h4v-9h3l1-4h-4V9c0-.6.4-1 1-1z"/></svg></a>
+                    <a href="https://x.com/AdriaCross1618" target="_blank" rel="noopener noreferrer" aria-label="X"
+                        title="Follow on X"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="M18.9 2H22l-7.6 8.7L23.3 22h-7l-5.5-7.2L4.5 22H1.4l8.1-9.3L1 2h7.1l5 6.6L18.9 2zm-1.1 18h1.7L7.3 3.9H5.5L17.8 20z"/></svg></a>
                 </div>
             </div>
         </div>
         <div class="footer-bottom">
-            <p class="footer-copyright">© 2025 Adria Cross. All rights reserved.</p>
+            <p class="footer-copyright">&copy; <span class="js-current-year">2026</span> Adria Cross. All rights reserved.</p>
             <div class="footer-legal">
-                <a href="privacy-policy.html">Privacy Policy</a>
-                <a href="terms-of-service.html">Terms of Service</a>
+                <a href="/privacy-policy.html">Privacy Policy</a>
+                <a href="/terms-of-service.html">Terms of Service</a>
             </div>
         </div>
     </footer>
-    <script src="js/main.min.js"></script>
-    <script src="js/auth.js"></script>
+    <script src="/js/main.min.js?v=3"></script>
+    <script src="/js/auth.js?v=3"></script>
     <script>
         // Ensure main.js is loaded or define fallback
         if (!window.validateEmail) {

@@ -4,16 +4,28 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Clothing Matcher - Adria Cross</title>
+    <title>Clothing Matcher | Outfit Ideas From Your Wardrobe | Adria Cross</title>
+    <meta name="description" content="Upload photos of your clothes and get outfit combinations from your own wardrobe with the free Clothing Matcher by stylist Adria Cross.">
+    <meta name="robots" content="index, follow">
+    <link rel="canonical" href="https://www.adriacrossedit.com/clothing-matcher/">
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://www.adriacrossedit.com/clothing-matcher/">
+    <meta property="og:title" content="Clothing Matcher | Outfit Ideas From Your Wardrobe | Adria Cross">
+    <meta property="og:description" content="Upload photos of your clothes and get outfit combinations from your own wardrobe with the free Clothing Matcher by stylist Adria Cross.">
+    <meta property="og:image" content="https://www.adriacrossedit.com/images/style-blog.jpg">
+    <!-- Twitter -->
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Clothing Matcher | Outfit Ideas From Your Wardrobe | Adria Cross">
+    <meta name="twitter:description" content="Upload photos of your clothes and get outfit combinations from your own wardrobe with the free Clothing Matcher by stylist Adria Cross.">
+    <meta name="twitter:image" content="https://www.adriacrossedit.com/images/style-blog.jpg">
     <link rel="icon" href="/images/icon-152x152.png" type="image/png">
-    <meta name="description"
-        content="Upload your clothing items and get perfect outfit combinations with our AI-powered matching system.">
-    <link rel="stylesheet" href="/css/landing.min.css?v=2">
-    <link rel="stylesheet" href="/clothing-matcher/css/matcher.css">
+    <link rel="apple-touch-icon" href="/images/icon-152x152.png">
+    <link rel="stylesheet" href="/css/landing.min.css?v=3">
+    <link rel="stylesheet" href="/clothing-matcher/css/matcher.css?v=3">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap" rel="stylesheet">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/js/all.min.js" defer></script>
 </head>
 
 <body>
@@ -22,29 +34,32 @@
         <div class="nav-container">
             <div class="nav-logo">
                 <a href="/" class="has-logo">
-                    <img src="/images/icon-144x144.webp" alt="Adria Cross Edit Logo" class="logo-image" width="50"
-                        height="50">
+                    <img src="/images/icon-144x144.webp" alt="Adria Cross Edit Logo" class="logo-image" loading="eager"
+                        width="50" height="50">
                     <span class="logo-text">Adria Cross</span>
                 </a>
             </div>
-            <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation menu" aria-expanded="false">
+            <button type="button" class="nav-toggle" id="navToggle" aria-label="Toggle navigation menu" aria-expanded="false"
+                aria-controls="navMenu">
                 <span></span>
                 <span></span>
                 <span></span>
             </button>
             <ul class="nav-menu" id="navMenu">
-                <li><a href="../index.html">Home</a></li>
-                <li><a href="../about.html">About</a></li>
-                <li><a href="../services.html">Services</a></li>
-                <li><a href="../blog.html">Blog</a></li>
-                <li><a href="index.html" class="active">Clothing Matcher</a></li>
-                <li><a href="../contact.html">Contact</a></li>
-                <li class="auth-user-display" style="display:none; color: var(--primary); font-weight: 600;"></li>
+                <li><a href="/">Home</a></li>
+                <li><a href="/about.html">About</a></li>
+                <li><a href="/services.html">Services</a></li>
+                <li><a href="/blog.html">Blog</a></li>
+                <li><a href="/clothing-matcher/" class="active" aria-current="page">Clothing Matcher</a></li>
+                <li><a href="/contact.html">Contact</a></li>
+                <li class="auth-user-display" style="display:none; color: var(--primary-color); font-weight: 600;"></li>
                 <li><a href="/login.html" class="auth-link" data-type="login">Login</a></li>
+                <li><button type="button" class="search-btn search-trigger" aria-label="Open search">🔍</button></li>
             </ul>
         </div>
     </nav>
 
+    <a href="#main-content" class="skip-link">Skip to main content</a>
     <main id="main-content" role="main">
         <div class="matcher-container">
             <!-- Initial Loading State -->
@@ -86,9 +101,9 @@
 
                 <!-- Auth Tabs -->
                 <div class="auth-tabs">
-                    <button class="auth-tab active" data-auth-tab="login"
+                    <button type="button" class="auth-tab active" data-auth-tab="login"
                         onclick="switchAuthTab('login')">Login</button>
-                    <button class="auth-tab" data-auth-tab="register" onclick="switchAuthTab('register')">Create
+                    <button type="button" class="auth-tab" data-auth-tab="register" onclick="switchAuthTab('register')">Create
                         Account</button>
                 </div>
 
@@ -106,10 +121,12 @@
                     </div>
                     <form class="auth-form" id="loginForm">
                         <div class="form-group">
+                            <label for="loginUsername" class="visually-hidden">Email or username</label>
                             <input type="text" id="loginUsername" placeholder="Email or Username" class="form-input"
                                 required>
                         </div>
                         <div class="form-group">
+                            <label for="loginPassword" class="visually-hidden">Password</label>
                             <input type="password" id="loginPassword" placeholder="Password" class="form-input"
                                 required>
                         </div>
@@ -133,17 +150,21 @@
                     </div>
                     <form class="auth-form" id="registerForm">
                         <div class="form-group">
+                            <label for="regUsername" class="visually-hidden">Username</label>
                             <input type="text" id="regUsername" placeholder="Choose a username" class="form-input"
                                 required minlength="3">
                         </div>
                         <div class="form-group">
+                            <label for="regEmail" class="visually-hidden">Email address</label>
                             <input type="email" id="regEmail" placeholder="Email address" class="form-input" required>
                         </div>
                         <div class="form-group">
+                            <label for="regDisplayName" class="visually-hidden">Your name (optional)</label>
                             <input type="text" id="regDisplayName" placeholder="Your name (optional)"
                                 class="form-input">
                         </div>
                         <div class="form-group">
+                            <label for="regPassword" class="visually-hidden">Password (minimum 6 characters)</label>
                             <input type="password" id="regPassword" placeholder="Password (min 6 characters)"
                                 class="form-input" required minlength="6">
                         </div>
@@ -162,7 +183,7 @@
                         <strong>You've reached the limit of 2 items per category.</strong>
                         <p>Create a free account to unlock unlimited uploads!</p>
                     </div>
-                    <button class="btn btn-primary btn-sm" onclick="showAuthSection()">Create Free Account</button>
+                    <button type="button" class="btn btn-primary btn-sm" onclick="showAuthSection()">Create Free Account</button>
                 </div>
             </div>
 
@@ -176,13 +197,13 @@
 
             <!-- Navigation Tabs -->
             <div class="matcher-nav">
-                <button class="nav-tab" data-view="upload" onclick="app.views.show('upload')">
+                <button type="button" class="nav-tab" data-view="upload" onclick="app.views.show('upload')">
                     📤 Upload Items
                 </button>
-                <button class="nav-tab" data-view="wardrobe" onclick="app.views.show('wardrobe')">
+                <button type="button" class="nav-tab" data-view="wardrobe" onclick="app.views.show('wardrobe')">
                     👔 My Wardrobe
                 </button>
-                <button class="nav-tab" data-view="matcher" onclick="app.views.show('matcher')">
+                <button type="button" class="nav-tab" data-view="matcher" onclick="app.views.show('matcher')">
                     💕 Find Matches
                 </button>
             </div>
@@ -198,13 +219,13 @@
                         <div class="upload-icon">📤</div>
                         <p class="upload-text">Drag & drop images here or click to browse</p>
                         <p style="font-size: 0.9rem; color: var(--text-lighter);">Maximum file size: 5MB</p>
-                        <input type="file" id="fileInput" accept="image/jpeg,image/jpg,image/png,image/webp"
+                        <input type="file" id="fileInput" aria-label="Clothing photo" accept="image/jpeg,image/jpg,image/png,image/webp"
                             style="display: none;">
                     </div>
 
                     <form class="upload-form" id="uploadForm">
                         <div class="form-group">
-                            <label class="form-label">Category *</label>
+                            <label class="form-label" for="categorySelect">Category *</label>
                             <select class="form-select" id="categorySelect" required>
                                 <option value="">Select category...</option>
                                 <!-- Categories will be populated by JavaScript -->
@@ -212,12 +233,12 @@
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Brand (optional)</label>
+                            <label class="form-label" for="brandInput">Brand (optional)</label>
                             <input type="text" class="form-input" id="brandInput" placeholder="e.g., Nike, Zara, H&M">
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Pattern *</label>
+                            <label class="form-label" for="patternSelect">Pattern *</label>
                             <select class="form-select" id="patternSelect" required>
                                 <option value="">Select pattern...</option>
                                 <option value="solid">Solid</option>
@@ -231,19 +252,19 @@
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Colors (comma-separated)</label>
+                            <label class="form-label" for="colorsInput">Colors (comma-separated)</label>
                             <input type="text" class="form-input" id="colorsInput"
                                 placeholder="e.g., blue, black, white">
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Style (comma-separated)</label>
+                            <label class="form-label" for="stylesInput">Style (comma-separated)</label>
                             <input type="text" class="form-input" id="stylesInput"
                                 placeholder="e.g., casual, formal, business">
                         </div>
 
                         <div class="form-group">
-                            <label class="form-label">Season (comma-separated)</label>
+                            <label class="form-label" for="seasonsInput">Season (comma-separated)</label>
                             <input type="text" class="form-input" id="seasonsInput"
                                 placeholder="e.g., spring, summer, fall, winter">
                         </div>
@@ -279,13 +300,13 @@
                 </div>
 
                 <div class="match-controls" id="matchControls">
-                    <button class="match-button skip" onclick="app.actions.handleMatch('skip')">
+                    <button type="button" class="match-button skip" onclick="app.actions.handleMatch('skip')">
                         ⏭️ Skip
                     </button>
-                    <button class="match-button dislike" onclick="app.actions.handleMatch('dislike')">
+                    <button type="button" class="match-button dislike" onclick="app.actions.handleMatch('dislike')">
                         👎 Dislike
                     </button>
-                    <button class="match-button like" onclick="app.actions.handleMatch('like')">
+                    <button type="button" class="match-button like" onclick="app.actions.handleMatch('like')">
                         💖 Like
                     </button>
                 </div>
@@ -302,7 +323,8 @@
         <div class="footer-container">
             <div class="footer-brand">
                 <h3>Adria Cross</h3>
-                <p>Personal Stylist helping you discover your perfect style through smart clothing matching.</p>
+                <p>Personal Stylist helping you discover your style, save time, and feel unstoppable with a curated,
+                    wearable wardrobe.</p>
             </div>
             <nav class="footer-nav" aria-label="Footer navigation">
                 <h4>Quick Links</h4>
@@ -311,31 +333,30 @@
                     <li><a href="/about.html">About Me</a></li>
                     <li><a href="/services.html">Services</a></li>
                     <li><a href="/blog.html">Style Blog</a></li>
-                    <li><a href="/clothing-matcher/" class="active">Clothing Matcher</a></li>
+                    <li><a href="/clothing-matcher/">Clothing Matcher</a></li>
                     <li><a href="/contact.html">Contact</a></li>
-                    <li><a href="/admin.html">Admin</a></li>
                 </ul>
             </nav>
             <div class="footer-contact">
                 <h4>Get In Touch</h4>
-                <p>📧 <a href="mailto:adria@adriacrossedit.com">adria@adriacrossedit.com</a></p>
-                <p>📍 Available for in-person & virtual styling</p>
-                <p>📅 <a href="/contact.html#calendar-section">Book a Free Consultation</a></p>
+                <p><span aria-hidden="true">📧</span> <a href="mailto:adria@adriacrossedit.com">adria@adriacrossedit.com</a></p>
+                <p><span aria-hidden="true">📍</span> Available for in-person &amp; virtual styling</p>
+                <p><span aria-hidden="true">📅</span> <a href="/contact.html#calendar-section">Book a Free Consultation</a></p>
             </div>
             <div class="footer-social">
                 <h4>Follow Along</h4>
                 <div class="footer-social-links">
-                    <a href="https://www.instagram.com/adriacrossedit/" target="_blank" aria-label="Instagram"
-                        title="Follow on Instagram"><i class="fa-brands fa-instagram"></i></a>
-                    <a href="https://www.facebook.com/adria.chittenden" target="_blank" aria-label="Facebook"
-                        title="Follow on Facebook"><i class="fa-brands fa-facebook"></i></a>
-                    <a href="https://x.com/AdriaCross1618" target="_blank" aria-label="X" title="Follow on X"><i
-                            class="fa-brands fa-x-twitter"></i></a>
+                    <a href="https://www.instagram.com/adriacrossedit/" target="_blank" rel="noopener noreferrer"
+                        aria-label="Instagram" title="Follow on Instagram"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" focusable="false"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.2" fill="currentColor" stroke="none"/></svg></a>
+                    <a href="https://www.facebook.com/adria.chittenden" target="_blank" rel="noopener noreferrer"
+                        aria-label="Facebook" title="Follow on Facebook"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><path d="M14 8h3V4h-3c-2.8 0-5 2.2-5 5v2H7v4h2v9h4v-9h3l1-4h-4V9c0-.6.4-1 1-1z"/></svg></a>
+                    <a href="https://x.com/AdriaCross1618" target="_blank" rel="noopener noreferrer" aria-label="X"
+                        title="Follow on X"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true" focusable="false"><path d="M18.9 2H22l-7.6 8.7L23.3 22h-7l-5.5-7.2L4.5 22H1.4l8.1-9.3L1 2h7.1l5 6.6L18.9 2zm-1.1 18h1.7L7.3 3.9H5.5L17.8 20z"/></svg></a>
                 </div>
             </div>
         </div>
         <div class="footer-bottom">
-            <p class="footer-copyright">© 2025 Adria Cross. All rights reserved.</p>
+            <p class="footer-copyright">&copy; <span class="js-current-year">2026</span> Adria Cross. All rights reserved.</p>
             <div class="footer-legal">
                 <a href="/privacy-policy.html">Privacy Policy</a>
                 <a href="/terms-of-service.html">Terms of Service</a>
@@ -344,13 +365,14 @@
     </footer>
 
     <!-- Dark Mode Toggle -->
-    <button class="dark-mode-toggle" id="darkModeToggle" aria-label="Toggle dark mode" title="Toggle dark/light mode">
+    <button type="button" class="dark-mode-toggle" id="darkModeToggle" aria-label="Toggle dark mode" title="Toggle dark/light mode">
         🌙
     </button>
 
-    <script src="/js/main.min.js"></script>
-    <script src="/clothing-matcher/js/matcher.js"></script>
-    <script src="/js/auth.js"></script>
+    <script src="/js/main.min.js?v=3"></script>
+    <script src="/clothing-matcher/js/matcher.js?v=3"></script>
+    <script src="/js/auth.js?v=3"></script>
+    <script src="/js/tos-modal.js?v=3"></script>
     <script>
         // Auth Tab Switching
         function switchAuthTab(tab) {
@@ -449,6 +471,17 @@
                     e.preventDefault();
                     const btn = this.querySelector('button[type="submit"]');
                     const originalText = btn.textContent;
+                    let tosAcceptedAt;
+                    try {
+                        tosAcceptedAt = await window.tosModal.show({
+                            title: 'Terms of Service',
+                            message: 'To create your account, please read and accept the Terms of Service:'
+                        });
+                    } catch (tosErr) {
+                        alert('You must accept the Terms of Service to create an account.');
+                        return;
+                    }
+
                     btn.textContent = 'Creating account...';
                     btn.disabled = true;
 
@@ -460,7 +493,8 @@
                                 username: document.getElementById('regUsername').value,
                                 email: document.getElementById('regEmail').value,
                                 displayName: document.getElementById('regDisplayName').value,
-                                password: document.getElementById('regPassword').value
+                                password: document.getElementById('regPassword').value,
+                                tosAcceptedAt: tosAcceptedAt
                             })
                         });
 

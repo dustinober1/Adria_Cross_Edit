@@ -1,6 +1,13 @@
 node_modules
 .env
-appointments.db
 .DS_Store
-adria_cross.db
+
+# Local data, logs and secrets: never commit
+*.db
+*.sqlite
 *.log
+logs/
+cookies.txt
+temp/
+uploads/*
+!uploads/blog/
