@@ -11,3 +11,6 @@ cookies.txt
 temp/
 uploads/*
 !uploads/blog/
+
+# Daily blog publisher credentials
+.blog-publisher.env
