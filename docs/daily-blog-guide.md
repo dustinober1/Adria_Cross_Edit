@@ -47,7 +47,10 @@ First person ("I", "my clients") is fine. No hype, no shaming, no fake statistic
   - Include one short "Quick answer" or checklist near the top for featured snippets.
   - Use the keyword and close variations naturally; never stuff it.
   - Link to **1-2 related blog posts** (`/blog/<slug>.html`) when one fits.
-  - Link to **/services.html** once, in context.
+  - Link to one service page once, in context:
+    - When the post mentions **The Closet Edit**, link that mention to
+      **/closet-edit.html** (its own page), not /services.html.
+    - For any other service, or services in general, link to **/services.html**.
   - End with an `<h2>` call to action section that links to
     `<a href="/contact.html#calendar-section">` to book a consultation.
   - Allowed tags: p, h2, h3, ul, ol, li, strong, em, a, img, blockquote.
@@ -59,7 +62,7 @@ First person ("I", "my clients") is fine. No hype, no shaming, no fake statistic
   social sharing. If you also place it in the body, give it descriptive alt text.
 - **Accuracy**: no invented quotes, studies, statistics, client names, prices or
   brand partnerships. Don't mention specific prices or services that aren't on
-  `/services.html`.
+  `/services.html`. Details about The Closet Edit must match `/closet-edit.html`.
 
 ## 3. Save and check
 
@@ -87,14 +90,16 @@ path filled in. Don't add your own notes about the post, so its read is independ
 > `/Users/dustinober/Websites/Adria_Cross_Edit/blog-posts-archive/<file>.json`
 > before it goes live. Read `/Users/dustinober/Websites/Adria_Cross_Edit/docs/daily-blog-guide.md`
 > first: it has the voice, SEO rules and allowed HTML. Also read
-> `/Users/dustinober/Websites/Adria_Cross_Edit/services.html` so service names are right,
+> `/Users/dustinober/Websites/Adria_Cross_Edit/services.html` and
+> `/Users/dustinober/Websites/Adria_Cross_Edit/closet-edit.html` so service names and details are right,
 > and fetch `https://www.adriacrossedit.com/api/blog/public` so internal links point
 > to real posts.
 >
 > Check and fix, editing the JSON file in place:
 > 1. Accuracy: remove or rewrite any invented statistic, study, quote, client story,
->    price, brand claim or service that isn't on services.html. Fix styling advice
->    that is wrong or could mislead.
+>    price, brand claim or service that isn't on services.html. Every mention of
+>    The Closet Edit that is linked must link to /closet-edit.html, not /services.html.
+>    Fix styling advice that is wrong or could mislead.
 > 2. Usefulness: does it fully answer the focus keyword's search intent with
 >    concrete, specific advice? Cut filler, repetition and generic sentences;
 >    strengthen thin sections.

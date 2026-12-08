@@ -53,7 +53,11 @@ function seoCheck(post) {
     const h2s = (content.match(/<h2[\s>]/gi) || []).length;
     if (h2s < 3) errors.push(`content has ${h2s} <h2> headings; need at least 3`);
     if (/<script|<iframe|<style|on\w+\s*=/i.test(content)) errors.push('content has script, iframe, style or inline event handlers');
-    if (!/href="\/services\.html/.test(content)) errors.push('content needs an internal link to /services.html');
+    if (!/href="\/(services|closet-edit)\.html/.test(content)) errors.push('content needs an internal link to /services.html or /closet-edit.html');
+    // The Closet Edit has its own page: a link whose text names it must point there.
+    (content.match(/<a\b[^>]*href="\/services\.html[^"]*"[^>]*>[\s\S]*?<\/a>/gi) || []).forEach((a) => {
+        if (/closet edit/i.test(stripTags(a))) errors.push(`The Closet Edit should link to /closet-edit.html, not /services.html: ${stripTags(a)}`);
+    });
     if (!/href="\/contact\.html#calendar-section"/.test(content)) errors.push('content needs a booking call to action linking to /contact.html#calendar-section');
     if (!/href="\/blog\/[a-z0-9-]+\.html"/.test(content)) warnings.push('no link to another blog post');
     (content.match(/<img\b[^>]*>/gi) || []).forEach((img) => {
