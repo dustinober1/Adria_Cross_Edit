@@ -6,6 +6,8 @@
 // Usage:
 //   node scripts/publish-blog-post.js <post.json> --check   # SEO checks only, publishes nothing
 //   node scripts/publish-blog-post.js <post.json>           # checks, then publishes
+//   node scripts/publish-blog-post.js <post.json> --update  # checks, then updates the live post
+//                                                           # with the same title (keeps its date)
 //
 // post.json: { "title", "summary", "content" (HTML), "image" (site path, optional),
 //              "focusKeyword" (used for checks only) }
@@ -83,7 +85,7 @@ function seoCheck(post) {
     return { errors, warnings, words, slug };
 }
 
-async function publish(post, env) {
+async function publish(post, env, update = false) {
     const site = (env.BLOG_PUBLISHER_SITE || 'https://www.adriacrossedit.com').replace(/\/$/, '');
     if (!env.BLOG_PUBLISHER_USERNAME || !env.BLOG_PUBLISHER_PASSWORD) {
         throw new Error('Missing BLOG_PUBLISHER_USERNAME or BLOG_PUBLISHER_PASSWORD in .blog-publisher.env');
@@ -91,7 +93,9 @@ async function publish(post, env) {
 
     const existing = await (await fetch(`${site}/api/blog/public`)).json();
     const slug = slugify(post.title);
-    if (existing.some((p) => p.slug === slug)) throw new Error(`A post with slug "${slug}" is already live`);
+    const isLive = existing.some((p) => p.slug === slug);
+    if (update && !isLive) throw new Error(`No live post with slug "${slug}" to update (the title must stay the same)`);
+    if (!update && isLive) throw new Error(`A post with slug "${slug}" is already live; use --update to change it`);
 
     const login = await fetch(`${site}/api/login`, {
         method: 'POST',
@@ -102,13 +106,15 @@ async function publish(post, env) {
     const cookie = login.headers.getSetCookie().map((c) => c.split(';')[0]).join('; ');
     if (!cookie) throw new Error('Login returned no session cookie');
 
-    const res = await fetch(`${site}/api/blog`, {
-        method: 'POST',
+    // POST creates a post; PUT /api/blog/<slug> edits one and keeps its original publish date.
+    const res = await fetch(update ? `${site}/api/blog/${slug}` : `${site}/api/blog`, {
+        method: update ? 'PUT' : 'POST',
         headers: { 'Content-Type': 'application/json', Cookie: cookie },
         body: JSON.stringify({ title: post.title, summary: post.summary, content: post.content, image: post.image || '' })
     });
     const body = await res.json().catch(() => ({}));
-    if (!res.ok) throw new Error(`Publish failed (${res.status}): ${body.error || 'unknown error'}`);
+    if (!res.ok) throw new Error(`${update ? 'Update' : 'Publish'} failed (${res.status}): ${body.error || 'unknown error'}`);
+    if (update) body.url = `/blog/${slug}.html`;
 
     await fetch(`${site}/api/logout`, { method: 'POST', headers: { Cookie: cookie } }).catch(() => {});
 
@@ -123,7 +129,7 @@ async function publish(post, env) {
 async function main() {
     const [file, flag] = process.argv.slice(2);
     if (!file) {
-        console.error('Usage: node scripts/publish-blog-post.js <post.json> [--check]');
+        console.error('Usage: node scripts/publish-blog-post.js <post.json> [--check | --update]');
         process.exit(2);
     }
     const post = JSON.parse(fs.readFileSync(path.resolve(file), 'utf8'));
@@ -137,9 +143,10 @@ async function main() {
     }
     console.log('All SEO checks passed.');
     if (flag === '--check') return;
+    if (flag && flag !== '--update') throw new Error(`Unknown option ${flag}`);
 
-    const { url, inSitemap } = await publish(post, loadEnv());
-    console.log(`PUBLISHED ${url}`);
+    const { url, inSitemap } = await publish(post, loadEnv(), flag === '--update');
+    console.log(`${flag === '--update' ? 'UPDATED' : 'PUBLISHED'} ${url}`);
     console.log(inSitemap ? 'Listed in /sitemap.xml' : 'WARN  not found in /sitemap.xml');
 }
 
