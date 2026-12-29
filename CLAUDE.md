@@ -4,53 +4,80 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-Static, SEO-first marketing and blog site for Adria Cross Edit (personal styling business). Next.js App Router + React 19 + TypeScript, exported as plain HTML (`output: "export"`, `trailingSlash: true`) to `out/` and hosted on Vercel. There is **no server runtime**: no API routes, database, auth, or payments. The old Express/DB app was removed — booking goes to an external Google Calendar link (`site.bookingUrl`) and contact/intake flows are `mailto:` links. Don't reintroduce server-only features (API routes, server actions, middleware, `next/image` optimization); they break static export.
+The live site for Adria Cross Edit (personal styling business), https://www.adriacrossedit.com. It is an Express 5 app (CommonJS, Node 20) with hand-written HTML pages, vanilla JS and PostgreSQL, run as a Docker service on Render. There is no frontend framework or bundler.
+
+It covers the marketing pages, blog, appointment booking, color analysis intake form, Clothing Matcher, client accounts and the admin panel.
+
+## Branches and deploys
+
+- `dev`: do all work here.
+- `deploy`: what Render runs. Update it from `dev` when a change is ready to release.
+- `main`: **not the live site.** It holds an unlaunched static Next.js rewrite. Never deploy it to the Render service, merge it into `dev` or `deploy`, or use its files as a guide to this code.
+
+Render auto-deploy is off, so pushing `deploy` releases nothing until someone starts a deploy. Commit, push or deploy only when asked. The GitHub repo is public: never commit secrets or client data.
 
 ## Commands
 
 ```bash
-npm run dev          # dev server on http://localhost:3000
-npm run lint         # eslint (next core-web-vitals + typescript configs)
-npm run typecheck    # tsc --noEmit
-npm test             # vitest run (all tests)
-npx vitest run src/lib/blog.test.ts      # single test file
-npx vitest run -t "loads posts"          # single test by name
-npm run build        # full pipeline, see below
-npm run seo:audit    # re-run SEO check against existing out/
-npm run preview      # serve out/ locally
+npm install
+npm start             # node server.js, http://localhost:3000 (needs PostgreSQL)
+npm run check-links   # checks links and files referenced by a fixed list of pages
+TEST_DATABASE_URL=postgresql://user@localhost:5432/adria_test npm test
+TEST_DATABASE_URL=... npx jest -t "health check"   # one test by name
+node --check server.js   # quick syntax check
 ```
 
-`npm run build` runs, in order: `prebuild` (validate blog JSON → regenerate `public/search.json`) → lint → typecheck → `next build` → `scripts/verify-static-seo.mjs`. Any step failing fails the build, so a page that passes `next build` can still fail on SEO rules.
+- **`npm test` drops every table in `TEST_DATABASE_URL`.** Only point it at a throwaway database, never at `DATABASE_URL`.
+- Without `TEST_DATABASE_URL` the API tests are skipped, so a passing run proves nothing.
+- There is no lint, typecheck or build step.
+- For layout-only changes without a database, `python3 -m http.server --bind 127.0.0.1` serves the static pages. API calls and database blog posts won't work there.
 
 ## Architecture
 
-- **Content lives in `src/lib/*` as typed constants**, not in page components: `site.ts` (name, URL, email, booking URL, GA ID; `absoluteUrl()`), `services.ts`, `engagement.ts` (trust signals, process steps, CTAs), `faqs.ts`, `navigation.ts`. Pages in `src/app/*/page.tsx` compose these. Edit copy here first.
-- **Every page's metadata goes through `createMetadata()` in `src/lib/seo.ts`**, which sets canonical, robots, OpenGraph and Twitter tags from a single `{title, description, path}`. Pass `path` with a trailing slash (e.g. `/services/`). Structured data is emitted via `components/JsonLd.tsx`.
-- **Blog**: one JSON file per post in `src/app/blog/content/*.json` (fields: `slug, title, description, publishedAt, updatedAt, author, image, imageAlt, tags[], body`). `body` is Markdown rendered by `components/Markdown.tsx` (react-markdown + remark-gfm). `src/lib/blog.ts` reads them from disk at build time; `blog/[slug]/page.tsx` uses `generateStaticParams` with `dynamicParams = false`. Adding a post = adding a JSON file; sitemap and search index pick it up automatically. Post images go in `public/images` or `public/uploads/blog`.
-- **Styling**: Tailwind 4 is imported in `src/app/globals.css`, but the site mainly uses semantic CSS classes defined there (`page-hero`, `eyebrow`, `button`, `button ghost`, `button-row`, …) plus CSS custom properties for the palette and fonts (Cormorant Garamond display, Montserrat body via `next/font`). Follow the existing classes rather than inlining utility soup.
-- **Redirects and headers** live in `vercel.json` (legacy `*.html` URLs from the old site → new trailing-slash routes). Keep them when renaming routes.
+- **`server.js`** holds almost everything: config, email, booking, intake, clothing matcher, blog, Square, static files and error handling. Google sign-in and auth status are in `routes/auth.js`, auth checks in `middleware/auth.js`, Passport setup in `config/passport.js`, and email list signup in `config/flodesk.js`.
+- **Static files** are served from the repo root through an allowlist (`PUBLIC_DIRS`, `PUBLIC_ROOT_FILES`, `PUBLIC_EXTENSIONS`). A new public folder or file type returns 404 until it is added there. Keep server code, docs and config out of it.
+- **Database**: plain SQL through `pg` with `$1` parameters. `migrations/*.sql` run once each, in filename order, at startup; a failure stops the server. Add a new numbered file rather than editing one that has already run.
+- **Uploads** are stored in PostgreSQL, because Render's disk is wiped on every deploy. Don't write user files to disk.
+- **Admin routes** use `requireAdmin`; signed-in routes use `isAuthenticated`. Validate request bodies with Joi, and pass user text through `escapeHtml` before putting it in HTML or email.
+- **Booking**: only dates Adria opens in the admin calendar (`availability_overrides`) can be booked, and never today or earlier.
+- **Payments**: public bookings use Stripe payment links written into the pages. Square is only for admin invoices and payment links, and is off without its env vars.
+- **Email list**: Flodesk, through the free guide page, the popup (`js/flodesk-popup.js`) and opt-in checkboxes. A Flodesk failure must never block a booking or intake.
+- **Security headers**: Helmet's content security policy in `server.js` blocks new third-party scripts, frames and images until their domains are added.
 
-## Build-time validation rules (enforced, will fail the build)
+## Pages, CSS and JS
 
-From `scripts/validate-blog-content.mjs`:
-- All blog string fields non-empty, `tags` non-empty, slug matches `^[a-z0-9-]+$` and is unique.
-- Blog `description` is 70–170 characters.
+- Pages are root `*.html` files. **Nav, footer and `<head>` tags are copied into each page**, so a shared change means editing every page, plus `clothing-matcher/index.html`, `blog/*.html` and the `renderBlogPost` template in `server.js`.
+- Pages load `css/landing.min.css` and `js/main.min.js`. Despite the names, these are currently exact copies of `landing.css` and `main.js`: make every edit in both. `build.sh` would replace them with truly minified versions.
+- **CSS and JS are cached for a year.** After changing one, bump its `?v=N` everywhere it is used: HTML pages, `server.js` and `sw.js`.
+- `sw.js` caches static files first. When its asset list changes, bump `CACHE_NAME` as well.
+- Images are cached for 30 days and by the service worker, so give a replacement image a new filename.
+- When adding a page, also add it to `sitemap.xml`, `search.json` and the list in `scripts/link-checker.js`. Give it a title, meta description, canonical URL and Open Graph tags like the other pages.
+- Prices and service details repeat across `index.html`, `services.html`, `closet-edit.html`, `more-information.html`, `contact.html` and structured data. Search for the old value and change them all.
 
-From `scripts/verify-static-seo.mjs` (runs on every exported HTML file):
-- `<title>` 20–75 characters; meta description 70–170 characters.
-- Canonical must start with `https://www.adriacrossedit.com/` (so don't override `NEXT_PUBLIC_SITE_URL` for a production build).
-- Exactly one `<h1>` per page.
-- No `/api/` references anywhere in the HTML.
-- `noindex` only allowed on 404 pages and `/contact/intake/`. Adding another noindex page requires updating the allowlist in that script.
+### Photos
 
-## Tests
+Adria's current photos are in `images/photos/`: cropped WebP files for pages and 1200x630 `og-*.jpg` files for share previews. Published blog posts still use `images/adria-extra-new.jpg` and `images/adria-services-new.jpg` for previews, so don't delete or rename them.
 
-Vitest with no config file, so the `@/` path alias is **not** resolved in tests — test files in `src/lib/` import with relative paths (`./blog`). Tests cover blog parsing/content and the engagement content shape.
+## Blog
+
+Posts come from two places:
+
+- **Database** (`blog_posts` table): all new posts. They are created in the admin panel or with `scripts/publish-blog-post.js`, and go live at once without a deploy.
+- **`blog/*.html`**: four original posts committed as files. A database row with the same slug replaces or hides the file.
+
+`/blog.html`, `/search.json` and `/sitemap.xml` add the database posts to the committed files on each request, so don't add those posts to the files by hand. Keep the `<!-- Blog Article Summaries -->` comment in `blog.html`: it marks where they are inserted.
+
+A scheduled task writes and publishes one post a day by following `docs/daily-blog-guide.md`. Change topics, tone, images or review rules there. `scripts/commit-blog-post.sh` then saves the post's JSON from `blog-posts-archive/` to both `dev` and `deploy`. Those files are a backup; editing one does not change the live post.
 
 ## Environment
 
-Optional `.env` overrides (see `.env.example`): `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_GA_MEASUREMENT_ID`. Both have production defaults in `src/lib/site.ts`.
+`.env.example` lists every variable.
 
-## Repo clutter
+- `DATABASE_URL` is always required. Set `DATABASE_SSL=false` for a local database without SSL.
+- In production the server also refuses to start without `SESSION_SECRET` and a strong `ADMIN_PASSWORD`. The admin login is reset to `ADMIN_PASSWORD` at every start.
+- Email, Google sign-in, Flodesk and Square are optional; each is off when its variables are missing.
+- `.blog-publisher.env` (gitignored) holds the blog publishing login. Never read it out or commit it.
 
-Root-level `*.png` screenshots, `*.log` files, `cookies.txt`, `todo.md`, `init.sh`, `plans/`, and `.claude/orchestrator/` are leftovers from the previous full-stack app and orchestration sessions — they don't describe the current static site. Current planning docs are in `docs/superpowers/plans/`.
+## Outdated files
+
+Don't rely on these; they describe earlier versions or old work sessions: `README.md`, `README_APPOINTMENTS.md`, `GEMINI.md`, `plans/`, `docs/superpowers/plans/`, `todo.md`, `claude-progress.txt`, `ctx_config.json`, `init.sh` and the root `*.png` screenshots.
