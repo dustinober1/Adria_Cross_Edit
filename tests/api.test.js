@@ -3,6 +3,8 @@
  *   TEST_DATABASE_URL=postgresql://user@localhost:5432/adria_test npm test
  * The database is wiped (all tables dropped) before the run.
  */
+const fs = require('fs');
+const path = require('path');
 const request = require('supertest');
 
 const TEST_DB = process.env.TEST_DATABASE_URL;
@@ -174,6 +176,23 @@ describeDb('booking', () => {
 });
 
 describeDb('blog', () => {
+    it('admin editor loads the full body of every committed post', async () => {
+        const slugs = fs.readdirSync(path.join(__dirname, '../blog')).filter((f) => f.endsWith('.html')).map((f) => f.slice(0, -5));
+        expect(slugs.length).toBeGreaterThan(0);
+        const admin = await loginAgent('admin', ADMIN_PASSWORD);
+        for (const slug of slugs) {
+            const html = fs.readFileSync(path.join(__dirname, `../blog/${slug}.html`), 'utf8');
+            const body = html.slice(html.indexOf('<div class="blog-content">'), html.indexOf('class="back-link"'));
+            const res = await admin.get(`/api/blog/${slug}`);
+            expect(res.statusCode).toBe(200);
+            const count = (text, re) => (text.match(re) || []).length;
+            expect(count(res.body.content, /<p>/g)).toBeGreaterThan(3);
+            expect(count(res.body.content, /<p>/g)).toBe(count(body, /<p>/g));
+            expect(count(res.body.content, /<h2>/g)).toBe(count(body, /<h2>/g));
+            expect(res.body.content).not.toContain('back-link');
+        }
+    });
+
     it('admin can publish, edit and delete; posts are escaped', async () => {
         const admin = await loginAgent('admin', ADMIN_PASSWORD);
         const created = await admin.post('/api/blog').send({ title: 'Spring <Edit>', summary: 'Spring wardrobe refresh ideas.', content: '<p>Body</p>' });

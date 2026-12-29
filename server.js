@@ -1549,7 +1549,7 @@ function readStaticPost(slug) {
     const summary = (html.match(/<meta\s+name=["']description["']\s+content="([^"]*)"/i) || html.match(/<meta\s+name=["']description["']\s+content='([^']*)'/i) || [])[1] || '';
     let image = (html.match(/<meta\s+property=["']og:image["']\s+content=["']([^"']+)["']/i) || [])[1] || '';
     image = image.replace(SITE_URL, '');
-    const content = ((html.match(/<div class="blog-content">([\s\S]*?)<a href="\.\.\/blog\.html" class="back-link">/) || [])[1] || '').trim();
+    const content = ((html.match(/<div class="blog-content">([\s\S]*?)<a href="(?:\.\.)?\/blog\.html" class="back-link">/) || [])[1] || '').trim();
     return { slug, title: decodeEntities(title.replace(/<[^>]+>/g, '').trim()), date, summary: decodeEntities(summary), image, content, source: 'file' };
 }
 
