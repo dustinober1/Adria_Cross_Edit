@@ -3019,3 +3019,75 @@ button.faq-question {
 .ce-option .btn-cta {
     margin-top: auto;
 }
+
+/* ==========================================
+   PHOTOS
+   ========================================== */
+.portrait-image {
+    width: 100%;
+    max-width: 520px;
+}
+
+.spotlight-image {
+    display: block;
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto 1.5rem;
+}
+
+.photo-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1rem;
+    margin: 2rem 0;
+}
+
+.photo-strip-image {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 15px;
+}
+
+.side-image {
+    float: right;
+    width: 42%;
+    margin: 0.25rem 0 1.25rem 1.75rem;
+}
+
+.article-section:has(> .side-image) {
+    display: flow-root;
+}
+
+.service-photo {
+    float: right;
+    width: 220px;
+    height: 220px;
+    object-fit: cover;
+    border-radius: 12px;
+    margin: 0 0 1rem 1.5rem;
+}
+
+.service-photo ~ .btn-cta,
+.service-photo ~ div {
+    clear: both;
+}
+
+@media (max-width: 700px) {
+    .photo-strip {
+        gap: 0.5rem;
+    }
+
+    .photo-strip-image {
+        border-radius: 10px;
+    }
+
+    .side-image,
+    .service-photo {
+        float: none;
+        display: block;
+        width: 100%;
+        height: auto;
+        margin: 0 0 1.25rem;
+    }
+}

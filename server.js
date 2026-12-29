@@ -1592,7 +1592,7 @@ function renderBlogPost(post) {
     const url = `${SITE_URL}/blog/${post.slug}.html`;
     const title = escapeHtml(post.title);
     const summary = escapeHtml(post.summary);
-    const image = post.image ? escapeHtml(post.image.startsWith('http') ? post.image : SITE_URL + post.image) : `${SITE_URL}/images/adria-hero-new.jpg`;
+    const image = post.image ? escapeHtml(post.image.startsWith('http') ? post.image : SITE_URL + post.image) : `${SITE_URL}/images/photos/og-home.jpg`;
     const updated = post.updatedAt ? ` (Updated ${escapeHtml(formatPostDate(new Date(post.updatedAt)))})` : '';
     const jsonLd = JSON.stringify({
         '@context': 'https://schema.org',
@@ -1619,7 +1619,7 @@ function renderBlogPost(post) {
     <meta property="og:image" content="${image}">
     <meta name="twitter:card" content="summary_large_image">
     <link rel="icon" href="/images/icon-152x152.png">
-    <link rel="stylesheet" href="/css/landing.min.css?v=4">
+    <link rel="stylesheet" href="/css/landing.min.css?v=5">
     <script type="application/ld+json">${jsonLd}</script>
     <style>
         .blog-post-header { text-align: center; margin-top: 8rem; margin-bottom: 3rem; padding: 0 1rem; }
