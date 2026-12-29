@@ -196,3 +196,55 @@ describeDb('payments', () => {
         expect([401, 503]).toContain(res.statusCode);
     });
 });
+
+describeDb('Flodesk opt-in', () => {
+    const realFetch = global.fetch;
+    let calls;
+    const nextWeek = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const inquiry = { name: 'Jane Q Doe', email: 'jane@example.com', service: 'other', date: nextWeek, time: 'General Inquiry', message: 'Hello' };
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
+    const mockFlodesk = (status = 200) => {
+        calls = [];
+        global.fetch = jest.fn(async (url, options) => {
+            calls.push({ url, options, body: options.body && JSON.parse(options.body) });
+            const data = url.includes('/segments') ? { meta: { total_pages: 1 }, data: [{ id: 'seg1', name: 'Website opt-ins' }] } : {};
+            return { ok: status < 400, status, json: async () => data };
+        });
+    };
+    beforeEach(() => { process.env.FLODESK_API_KEY = 'test-key'; mockFlodesk(); });
+    afterEach(() => { delete process.env.FLODESK_API_KEY; global.fetch = realFetch; });
+
+    it('does not contact Flodesk unless the box is ticked', async () => {
+        expect((await request(app).post('/api/appointments').send(inquiry)).statusCode).toBe(201);
+        expect((await request(app).post('/api/appointments').send({ ...inquiry, marketingOptIn: false })).statusCode).toBe(201);
+        await settle();
+        expect(calls).toHaveLength(0);
+    });
+
+    it('still accepts the booking when Flodesk fails or no key is set', async () => {
+        mockFlodesk(500);
+        expect((await request(app).post('/api/appointments').send({ ...inquiry, marketingOptIn: true })).statusCode).toBe(201);
+        await settle();
+        expect(calls.length).toBeGreaterThan(0);
+        delete process.env.FLODESK_API_KEY;
+        mockFlodesk();
+        expect((await request(app).post('/api/appointments').send({ ...inquiry, marketingOptIn: true })).statusCode).toBe(201);
+        await settle();
+        expect(calls).toHaveLength(0);
+    });
+
+    it('adds people who tick the box, from both forms', async () => {
+        await request(app).post('/api/appointments').send({ ...inquiry, marketingOptIn: true });
+        await settle();
+        let sent = calls.find((c) => c.url.endsWith('/subscribers'));
+        expect(sent.body).toMatchObject({ email: 'jane@example.com', first_name: 'Jane', last_name: 'Q Doe', segment_ids: ['seg1'] });
+        expect(sent.options.headers.Authorization).toBe(`Basic ${Buffer.from('test-key:').toString('base64')}`);
+
+        mockFlodesk();
+        const res = await request(app).post('/api/intake').field('form_type', 'style-quiz').field('name', 'Ann').field('email', 'ann@example.com').field('marketing_opt_in', 'yes');
+        expect(res.statusCode).toBe(201);
+        await settle();
+        sent = calls.find((c) => c.url.endsWith('/subscribers'));
+        expect(sent.body.email).toBe('ann@example.com');
+    });
+});

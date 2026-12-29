@@ -17,6 +17,7 @@ const { runMigrations } = require('./scripts/migrate');
 const passport = require('passport');
 const cookieParser = require('cookie-parser');
 const configurePassport = require('./config/passport');
+const flodesk = require('./config/flodesk');
 const authRoutes = require('./routes/auth');
 const { isAuthenticated, createRequireAdmin } = require('./middleware/auth');
 
@@ -414,6 +415,9 @@ const BOOKING_SERVICES = {
 };
 const serviceLabel = (service) => BOOKING_SERVICES[service] || service || 'Appointment';
 
+// Shown to Adria so an opt-in is never lost, even if Flodesk is down.
+const EMAIL_LIST_NOTE = '<p><strong>Email list:</strong> Ticked the box to get your style tips (should appear in Flodesk under "Website opt-ins"; if not, please add them by hand).</p>';
+
 app.post('/api/appointments', appointmentLimiter, async (req, res) => {
     const schema = Joi.object({
         name: Joi.string().trim().min(2).max(100).required(),
@@ -422,7 +426,8 @@ app.post('/api/appointments', appointmentLimiter, async (req, res) => {
         // Empty time = "any time" (only for requests outside the open calendar)
         time: Joi.string().trim().max(20).allow('').default(''),
         service: Joi.string().valid(...Object.keys(BOOKING_SERVICES), '').default(''),
-        message: Joi.string().max(2000).allow('').default('')
+        message: Joi.string().max(2000).allow('').default(''),
+        marketingOptIn: Joi.boolean().default(false)
     });
 
     const { error, value } = schema.validate(req.body);
@@ -430,7 +435,7 @@ app.post('/api/appointments', appointmentLimiter, async (req, res) => {
         return res.status(400).json({ error: error.details[0].message });
     }
 
-    const { name, email, date, service, message } = value;
+    const { name, email, date, service, message, marketingOptIn } = value;
     const time = value.time || 'Any time';
 
     try {
@@ -478,6 +483,10 @@ app.post('/api/appointments', appointmentLimiter, async (req, res) => {
             }
         }
 
+        if (marketingOptIn) {
+            adminHtml += EMAIL_LIST_NOTE;
+            flodesk.addSubscriber({ name, email, ip: req.ip }); // Runs in the background; never blocks the booking
+        }
         sendEmail(ADMIN_EMAIL, adminSubject, adminHtml);
         const confirmationSent = await sendEmail(email, emailSubject, userHtml);
 
@@ -536,7 +545,9 @@ app.post('/api/intake', intakeLimiter, (req, res, next) => {
         await pool.query('INSERT INTO intake_submissions (form_type, name, email, data, files) VALUES ($1, $2, $3, $4, $5)', [form_type, name, email, JSON.stringify(formData), JSON.stringify(fileIds)]);
 
         const n = escapeHtml(name);
-        const adminHtml = `<h3>New Intake Form Submission</h3><p><strong>Type:</strong> ${escapeHtml(form_type)}</p><p><strong>Name:</strong> ${n}</p><p><strong>Email:</strong> ${escapeHtml(email)}</p><p>Photos: ${fileIds.length}</p><p>See the admin panel for full details.</p>`;
+        const marketingOptIn = formData.marketing_opt_in === 'yes';
+        if (marketingOptIn) flodesk.addSubscriber({ name, email, ip: req.ip });
+        const adminHtml = `<h3>New Intake Form Submission</h3><p><strong>Type:</strong> ${escapeHtml(form_type)}</p><p><strong>Name:</strong> ${n}</p><p><strong>Email:</strong> ${escapeHtml(email)}</p><p>Photos: ${fileIds.length}</p><p>See the admin panel for full details.</p>${marketingOptIn ? EMAIL_LIST_NOTE : ''}`;
         const userHtml = `<h3>Profile Received</h3><p>Hi ${n},</p><p>Thank you for submitting your style profile. I have received your information${fileIds.length ? ' and photos' : ''}.</p><p>I'll be in touch soon!</p><p>Best,<br>Adria Cross</p>`;
 
         sendEmail(ADMIN_EMAIL, `New Intake: ${name}`, adminHtml);
@@ -2158,6 +2169,7 @@ if (require.main === module) {
     ready.then(() => {
         setInterval(cleanupExpiredClothing, 60 * 60 * 1000).unref();
         app.listen(port, () => logger.info(`Run: http://localhost:${port}`));
+        flodesk.checkConnection();
     }).catch((err) => {
         logger.error('Fatal: database initialization failed:', err);
         process.exit(1);
