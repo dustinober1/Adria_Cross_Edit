@@ -66,7 +66,7 @@ function seoCheck(post) {
         if (!/\balt="[^"]{5,}"/.test(img)) errors.push(`image without descriptive alt text: ${img.slice(0, 80)}`);
     });
     if (image) {
-        if (!image.startsWith('/')) errors.push('image must be a site path such as /images/style-blog.jpg');
+        if (!image.startsWith('/')) errors.push('image must be a site path such as /images/photos/og-home.jpg');
         else if (!fs.existsSync(path.join(ROOT, image))) errors.push(`image ${image} does not exist in the repo`);
     }
     if (!kw) {

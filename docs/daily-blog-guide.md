@@ -55,11 +55,30 @@ First person ("I", "my clients") is fine. No hype, no shaming, no fake statistic
     `<a href="/contact.html#calendar-section">` to book a consultation.
   - Allowed tags: p, h2, h3, ul, ol, li, strong, em, a, img, blockquote.
     No scripts, iframes, styles or inline event handlers.
-- **Image**: set `image` to an existing site image that fits the topic, chosen from
-  `/images/style-blog.jpg`, `/images/capsule-wardrobe.jpg`, `/images/mixing-patterns.jpg`,
-  `/images/color-trends-2025.jpg`, `/images/stylist-info.jpg`,
-  `/images/adria-services-new.jpg`, `/images/adria-extra-new.jpg`. It is used for
-  social sharing. If you also place it in the body, give it descriptive alt text.
+- **Image**: set `image` (the social sharing picture) to the photo of Adria that best
+  fits the topic. Check the last few files in `blog-posts-archive/` and don't repeat
+  the previous post's image.
+  - `/images/photos/og-home.jpg`: laughing between clothes on a rack (closets, wardrobes)
+  - `/images/photos/og-closet-edit.jpg`: peeking through the rack (outfits, closet edits)
+  - `/images/photos/og-services.jpg`: on a couch by a rack, shoes and bags (shopping, accessories)
+  - `/images/photos/og-blog.jpg`: checking her outfit in a mirror (fit, style, getting dressed)
+  - `/images/photos/og-about.jpg`: smiling in a white tee and black dress (basics, neutrals)
+  - `/images/photos/og-contact.jpg`: denim jacket on a yellow backdrop (color, denim, casual)
+
+  Use a stock image only when none of these fit: `/images/color-trends-2025.jpg`
+  (color swatches), `/images/mixing-patterns.jpg` (patterns, menswear),
+  `/images/capsule-wardrobe.jpg` (capsule closet), `/images/stylist-info.jpg`
+  (jewelry and bags) or `/images/style-blog.jpg` (dark walk-in closet).
+- **Photo in the body** (optional, at most one): place it where it supports the text,
+  with descriptive alt text and `width` and `height`. Never say or imply that a photo
+  shows a client, or clothes that aren't in it. Good choices from `/images/photos/`:
+  - 640x640: `service-color.webp` (yellow top, green pants, denim jacket),
+    `service-shopping.webp` (black handbag), `service-overhaul.webp` (rack, shoes, bags),
+    `service-event.webp` (denim peplum top over black lace, black jeans)
+  - 1200x800: `closet-peek-look.webp` (looking undecided among clothes)
+  - 1000x1250: `suitcase-mess.webp` (digging through an overflowing suitcase; packing)
+  - 640x800: `strip-lace-denim-walk.webp` (denim top over lace, black jeans, heels),
+    `strip-suitcase-peace.webp` (green top, gingham skirt, suitcase; travel)
 - **Accuracy**: no invented quotes, studies, statistics, client names, prices or
   brand partnerships. Don't mention specific prices or services that aren't on
   `/services.html`. Details about The Closet Edit must match `/closet-edit.html`.
@@ -72,7 +91,7 @@ First person ("I", "my clients") is fine. No hype, no shaming, no fake statistic
      "title": "...",
      "summary": "...",
      "focusKeyword": "...",
-     "image": "/images/style-blog.jpg",
+     "image": "/images/photos/og-home.jpg",
      "content": "<p>...</p><h2>...</h2>..."
    }
    ```
