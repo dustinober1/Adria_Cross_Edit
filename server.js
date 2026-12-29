@@ -272,12 +272,12 @@ app.use(helmet({
     contentSecurityPolicy: {
         directives: {
             defaultSrc: ["'self'"],
-            scriptSrc: ["'self'", "'unsafe-inline'", "https://*.googletagmanager.com", "https://cdn.jsdelivr.net"],
+            scriptSrc: ["'self'", "'unsafe-inline'", "https://*.googletagmanager.com", "https://cdn.jsdelivr.net", "https://assets.flodesk.com"],
             scriptSrcAttr: ["'unsafe-inline'"], // Allow inline onclick handlers
-            styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://cdn.jsdelivr.net"],
-            imgSrc: ["'self'", "data:", "https://*.google-analytics.com", "https://*.googletagmanager.com", "https://*.cdninstagram.com", "https://*.fbcdn.net", "https://*.gstatic.com", "https://*.googleusercontent.com", "https://ui-avatars.com"],
-            connectSrc: ["'self'", "https://*.google-analytics.com", "https://*.analytics.google.com", "https://*.googletagmanager.com", "https://stats.g.doubleclick.net"],
-            fontSrc: ["'self'", "https://fonts.gstatic.com"],
+            styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com", "https://cdn.jsdelivr.net", "https://assets.flodesk.com"],
+            imgSrc: ["'self'", "data:", "https://*.google-analytics.com", "https://*.googletagmanager.com", "https://*.cdninstagram.com", "https://*.fbcdn.net", "https://*.gstatic.com", "https://*.googleusercontent.com", "https://ui-avatars.com", "https://usercontent.flodesk.com"],
+            connectSrc: ["'self'", "https://*.google-analytics.com", "https://*.analytics.google.com", "https://*.googletagmanager.com", "https://stats.g.doubleclick.net", "https://form.flodesk.com"],
+            fontSrc: ["'self'", "https://fonts.gstatic.com", "https://assets.flodesk.com"],
             objectSrc: ["'none'"],
             mediaSrc: ["'self'"],
             frameSrc: ["'self'", "https://www.instagram.com", "https://calendar.google.com"],
@@ -1658,6 +1658,7 @@ function renderBlogPost(post) {
         </section>
     </main>
     <footer class="site-footer"><div class="footer-bottom"><p class="footer-copyright">© ${new Date().getFullYear()} Adria Cross. All rights reserved.</p></div></footer>
+    <script src="/js/flodesk-popup.js?v=1" defer></script>
 </body>
 </html>`;
 }
